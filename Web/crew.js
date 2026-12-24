@@ -57,7 +57,7 @@ const crew = (() => {
 
   /** Bir ajanın bütün duruşları: { duruş: { frames: [resim], ms } }. `role` yalnızca robotlarda dolu. */
   function figure(id, role) {
-    const look = lookOf(id);
+    const look = staff.look(id);
     const pose = (name, frame) => (role ? robot(role, frame % 4, false, name === 'walk') : person(look, name, frame, false));
     // Robotun kolu bacağı insanınki gibi oynamaz; o zıplayıp sallanarak katılır: `hop` ve `sway` karelere göre kayma.
     const loop = (name, ms, order, more, { hop = [0], sway = [0] } = {}) => ({ ms, frames: order.map((frame, i) =>

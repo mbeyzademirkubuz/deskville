@@ -33,6 +33,8 @@ Verimliliğini artırır mı? Belki. Ofisine kedi aldırır mı? Kesinlikle.
   </tr>
 </table>
 
+Kadınlı erkekli bir ekip bu: at kuyruklusu, örgülüsü, başörtülüsü, sakallısı, şapkalısı var. Kimin neye benzediği oturumdan gelir; bir oturum her açılışta aynı kişidir.
+
 ## Ofise bakmasan da onlar sana bakar
 
 Başka bir uygulamaya geçince o an işi olan herkes toplanıp ekranının altına gelir. Kendi aralarında sohbet eder, arada işlerine döner, kahve içer, dans ederler. İşi olmayan ofiste kalır.

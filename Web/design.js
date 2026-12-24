@@ -24,7 +24,7 @@ let design = startDesign();
 let earnedCoins = 0;
 
 function startDesign() {
-  return { ...START, unlocked: [], items: Object.entries(STARTERS).map(([id, s]) => ({ id, kind: s.kind, color: s.color })) };
+  return { ...START, unlocked: [], staff: {}, items: Object.entries(STARTERS).map(([id, s]) => ({ id, kind: s.kind, color: s.color })) };
 }
 
 function readDesign(text) {
@@ -32,7 +32,7 @@ function readDesign(text) {
   try {
     const saved = JSON.parse(text);
     if (!Array.isArray(saved.items)) throw new Error('eşya listesi yok');
-    const read = { ...START, unlocked: [], ...saved, v: START.v };
+    const read = { ...START, unlocked: [], staff: {}, ...saved, v: START.v };
     // Kupa rafı sonradan geldi; yeri doluysa depoda bekler.
     if ((saved.v || 1) < 2) read.items = [...saved.items, { id: 'shelf0', kind: 'shelf' }];
     for (const group in STYLES) if (!STYLES[group].options[read[group]]) read[group] = START[group];
@@ -42,6 +42,8 @@ function readDesign(text) {
     return startDesign();
   }
 }
+
+const saveDesign = () => host.send({ type: 'save', design: JSON.stringify(design) });
 
 const balance = () => WELCOME_COINS + earnedCoins - design.spent;
 

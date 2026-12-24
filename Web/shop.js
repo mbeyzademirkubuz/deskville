@@ -15,8 +15,6 @@ let held = null, picked = null; // sürüklenen ve seçili eşya
   let tab = 'rest', noteTimer = 0;
   const fresh = new Set(); // bu düzenlemede alınanlar geri verilebilir
 
-  const save = () => host.send({ type: 'save', design: JSON.stringify(design) });
-
   function say(text) {
     node('note').textContent = text;
     clearTimeout(noteTimer);
@@ -142,7 +140,7 @@ let held = null, picked = null; // sürüklenen ve seçili eşya
 
   // ------------------------------------------------------------- değişiklikler
 
-  function commit() { save(); redesign(); render(); }
+  function commit() { saveDesign(); redesign(); render(); }
 
   function bring(kind) {
     const result = bringItem(plan, kind);

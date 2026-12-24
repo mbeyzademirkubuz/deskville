@@ -18,7 +18,7 @@ const world = canvasOf(1, 1);
 let w = world.getContext('2d'); // drawLit kısa süreliğine başka tuvale çevirir
 
 let plan = null, background = null, backgroundKey = '';
-let agents = [], hovered = null;
+let agents = [], hovered = null, restored = false;
 const actors = new Map();
 const deskOf = new Map();
 let monitors = [], coinDrops = [], labels = [];
@@ -92,6 +92,7 @@ function update(list) {
   const first = agents.length === 0 && actors.size === 0;
   const before = new Map(agents.map((a) => [a.id, a]));
   agents = list;
+  if (restored) staff.hire(agents);
   const goals = assignSpots();
   const seen = new Set();
   for (const agent of agents) {
@@ -163,7 +164,7 @@ function poseOf(actor, tick) {
   const moving = path.length > 0;
   let facing = FACING[actor.facing];
   if (agent.parentId) return { art: robot(agent.role, Math.floor(tick / 3) % 4, facing.back, moving), ...facing };
-  const look = (actor.look ||= lookOf(agent.id));
+  const look = (actor.look ||= staff.look(agent.id));
   const person2 = (pose, frame) => ({ art: person(look, pose, frame, facing.back), ...facing, pose });
   if (moving) return person2('walk', Math.floor(tick / 2) % 4);
   const phase = hash(agent.id) % 40;
@@ -214,7 +215,7 @@ function drawWorld(tick) {
       stamp(w, desk(n % 3), p.x, p.y);
       const frame = Math.floor((tick + n * 3) / (screen === 'waiting' ? 5 : 6)) % 4;
       w.drawImage(skewedScreen(screen, screen === 'off' ? 0 : frame).canvas, p.x + SCREEN_AT.x, p.y + SCREEN_AT.y);
-      if (actor) stamp(w, deskDecor((actor.look ||= lookOf(agent.id)), lampOn), p.x, p.y);
+      if (actor) stamp(w, deskDecor((actor.look ||= staff.look(agent.id)), lampOn), p.x, p.y);
     } });
     if (lampOn) glows.push([p.x + iso(1.8, 0.25).x, p.y + iso(1.8, 0.25).y - 12, 34, '#ffcf73', 0.34]);
     if (screen !== 'off') litScreens.push([skewedScreen(screen, Math.floor((tick + n * 3) / (screen === 'waiting' ? 5 : 6)) % 4).canvas, p.x + SCREEN_AT.x, p.y + SCREEN_AT.y]);
@@ -618,6 +619,10 @@ setInterval(() => { if (agents.length) update(agents); }, 20000);
 function restore(text, earned) {
   design = readDesign(text);
   earnedCoins = earned;
+  // Kayıt okunmadan kadroya kimse alınmaz; yoksa boş ofis kayıtlı ofisin üstüne yazılır.
+  restored = true;
+  staff.hire(agents);
+  for (const actor of actors.values()) actor.look = null;
   redesign();
   shop.render();
 }

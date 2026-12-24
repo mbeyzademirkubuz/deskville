@@ -120,22 +120,68 @@ const SKIN = ['#ffd9b8', '#f2bd94', '#d99a6c', '#a86b45', '#7a4a30'];
 const HAIR = ['#3a2a2a', '#6b3f2a', '#a8622f', '#e0b04c', '#c8452f', '#4a4a5c', '#d9d3cf', '#7a4b9a'];
 const SHIRT = ['#e4573d', '#f09a36', '#f2cc4d', '#5fb35a', '#2fa08c', '#3f8fd2', '#5a63c8', '#9a5cc0', '#e27aa6', '#f1ece2'];
 const PANTS = ['#34405e', '#4b3a4f', '#5b5148', '#2f4f4f'];
-const HAIR_STYLES = ['short', 'long', 'bun', 'curly', 'cap', 'side'];
+const HIS_STYLES = ['short', 'curly', 'cap', 'side'];
+const HER_STYLES = ['long', 'pony', 'braid', 'bob', 'bun', 'curls', 'scarf'];
 
-/** Görünüş yalnızca kimlikten türer; her özellik ayrı karılır ki karakterler birbirine benzemesin. */
-function lookOf(id) {
+/** Görünüş kimlikten türer, kadın mı erkek mi olduğuna kadro (staff.js) karar verir. Her özellik ayrı karılır ki karakterler birbirine benzemesin. */
+function lookOf(id, woman = hash('woman' + id) % 2 === 0) {
   const roll = (trait, sides) => hash(trait + id + trait) % sides;
   const pick = (trait, list) => list[roll(trait, list.length)];
+  const shirt = pick('shirt', SHIRT);
   return {
-    key: hash(id).toString(36),
-    skin: pick('skin', SKIN), hair: pick('hair', HAIR), shirt: pick('shirt', SHIRT), pants: pick('pants', PANTS),
-    style: pick('style', HAIR_STYLES), cap: pick('cap', SHIRT), glasses: roll('glasses', 4) === 0,
-    headphones: roll('phones', 4) === 0, beard: roll('beard', 5) === 0, mug: pick('mug', SHIRT), decor: roll('decor', 4),
+    key: hash(id).toString(36) + woman, woman,
+    skin: pick('skin', SKIN), hair: pick('hair', HAIR), shirt, pants: pick('pants', PANTS),
+    style: pick('style', woman ? HER_STYLES : HIS_STYLES), outfit: woman ? pick('outfit', ['dress', 'skirt', 'pants']) : 'pants',
+    accent: pick('accent', SHIRT.filter((color) => color !== shirt)), cap: pick('cap', SHIRT), glasses: roll('glasses', 4) === 0,
+    headphones: roll('phones', 4) === 0, beard: !woman && roll('beard', 5) === 0, mug: pick('mug', SHIRT), decor: roll('decor', 4),
   };
 }
 
+/** Kadınların saçı ya da başörtüsü; `hair` örtülüde örtünün rengidir. Arkadan bakınca saçın üstünde kalan tutam koyu çizilir ki seçilsin. */
+function locks(c, { style, accent, skin }, hair, top, back) {
+  const deep = shade(hair, 0.78);
+  if (style === 'long') {
+    rect(c, hair, 4, top + 4, 2, 10);
+    if (back) { rect(c, hair, -5, top + 7, 10, 7); rect(c, deep, -2, top + 8, 1, 6); rect(c, deep, 2, top + 8, 1, 6); }
+    else { rect(c, hair, -6, top + 3, 1, 9); rect(c, hair, -5, top + 3, 3, 1); rect(c, accent, 3, top + 2, 2, 2); }
+  }
+  if (style === 'pony') {
+    const x = back ? -3 : 7;
+    rect(c, back ? deep : hair, x, top + 2, 3, 8); rect(c, back ? deep : hair, x + 1, top + 10, 2, 2);
+    rect(c, accent, back ? -3 : 5, top + 2, back ? 3 : 2, 2);
+    if (!back) rect(c, hair, -5, top + 3, 4, 1);
+  }
+  if (style === 'braid') {
+    const x = back ? -1 : 4;
+    if (!back) rect(c, hair, -5, top + 3, 3, 1);
+    for (let i = 0; i < 4; i++) { rect(c, hair, x, top + 6 + i * 2, 3, 2); rect(c, deep, x + (i % 2) * 2, top + 7 + i * 2, 1, 1); rect(c, deep, x + 1, top + 6 + i * 2, 1, 1); }
+    rect(c, accent, x, top + 14, 3, 1); rect(c, hair, x, top + 15, 3, 1);
+  }
+  if (style === 'bob') {
+    rect(c, hair, 4, top + 3, 3, 7); rect(c, hair, -6, top + 2, 1, 7);
+    if (back) rect(c, hair, -6, top + 3, 12, 7); else rect(c, hair, -5, top + 3, 9, 1);
+  }
+  if (style === 'bun') {
+    rect(c, hair, -2, top - 4, 6, 4); rect(c, accent, -1, top - 1, 4, 1);
+    if (!back) rect(c, hair, -5, top + 3, 2, 2);
+  }
+  if (style === 'curls') {
+    rect(c, hair, -3, top - 2, 7, 2); rect(c, hair, -5, top - 1, 11, 2);
+    rect(c, hair, -7, top + 1, 2, 7); rect(c, hair, -6, top + 8, 1, 2); rect(c, hair, 5, top + 1, 3, 8); rect(c, hair, 4, top + 9, 3, 2);
+    if (back) rect(c, hair, -6, top + 5, 12, 6); else rect(c, accent, 4, top + 1, 2, 2);
+    for (const [x, y] of back ? [[-4, 2], [0, 4], [3, 1], [-2, 7], [4, 7], [-5, 6], [1, 9]] : [[-2, -1], [2, -1], [-4, 1], [0, 1], [6, 4], [5, 7], [6, 9]]) rect(c, deep, x, top + y, 1, 1);
+  }
+  if (style === 'scarf') {
+    rect(c, hair, -5, top + 9, 11, 3); rect(c, hair, 4, top + 3, 2, 8); rect(c, deep, -4, top + 11, 9, 1);
+    if (back) { rect(c, hair, -4, top + 11, 9, 3); rect(c, deep, 0, top + 12, 1, 3); }
+    else { rect(c, hair, -5, top + 3, 1, 7); rect(c, deep, 0, top + 12, 3, 2); }
+  }
+  // Kulağı açıkta olanların küpesi
+  if (['pony', 'bun'].includes(style)) rect(c, '#ffd257', back ? 5 : 4, top + (back ? 8 : 7), 1, 2);
+}
+
 function head(c, look, top, back, eyes, mouth) {
-  const { skin, hair } = look;
+  const { skin } = look, hair = look.style === 'scarf' ? look.accent : look.hair;
   const tuft = look.style === 'cap' ? look.cap : hair;
   rect(c, hair, -4, top, 9, 10);
   rect(c, hair, -5, top + 1, 11, 8);
@@ -152,16 +198,16 @@ function head(c, look, top, back, eyes, mouth) {
     rect(c, shade(skin, 0.86), -4, top + 8, 1, 1);
     rect(c, shade(skin, 0.86), 2, top + 8, 1, 1);
     if (look.beard) rect(c, shade(hair, 0.9), -4, top + 8, 8, 2);
+    if (look.woman) {
+      if (eyes !== 'closed') for (const x of [-4, 2]) rect(c, INK, x, top + 6 + (eyes === 'down' ? 1 : 0), 1, 1);
+      rect(c, '#d2566c', -2, top + 8, 2, 1);
+    }
     if (mouth) rect(c, '#7a2f35', -2, top + 8, mouth === 'wide' ? 3 : 2, mouth === 'wide' ? 2 : 1);
     if (look.glasses) {
       rect(c, '#1d1a26', -4, top + 5, 3, 1); rect(c, '#1d1a26', 0, top + 5, 3, 1); rect(c, '#1d1a26', -1, top + 6, 1, 1);
     }
   }
-  if (look.style === 'long') {
-    rect(c, hair, 4, top + 4, 2, 9);
-    if (back) rect(c, hair, -5, top + 7, 10, 6); else rect(c, hair, -6, top + 3, 1, 8);
-  }
-  if (look.style === 'bun') rect(c, hair, -1, top - 3, 5, 4);
+  if (look.woman) locks(c, look, hair, top, back);
   if (look.style === 'curly') {
     for (const x of [-5, -2, 1, 4]) rect(c, hair, x, top - 1, 2, 2);
     rect(c, hair, -6, top + 2, 1, 4); rect(c, hair, 6, top + 2, 1, 5);
@@ -182,11 +228,14 @@ const CHAT = ['stand', 'listen', 'talk', 'laugh', 'cheer', 'dance', 'wait'];
 /** pose: walk | coffee | play | greet (ayakta el sallar) | CHAT'tekiler | type | ponder | wave | watch | sleep | laptop (yerde). Yüz sol-aşağı, sırt sağ-yukarı bakar. */
 function person(look, pose, frame, back) {
   return sprite(`p:${look.key}:${pose}:${frame}:${back}`, 40, 52, 20, 46, (c) => {
-    const { shirt, pants, skin } = look;
+    const { shirt, skin, outfit } = look;
     const dark = shade(shirt, 0.8);
     const shoe = '#3a2f38';
     const seated = !['walk', 'coffee', 'play', 'greet', ...CHAT].includes(pose);
     const hip = seated ? -7 : -8;
+    // Etekliler çıplak bacaklı, örtülüler uzun etekli.
+    const skirt = outfit === 'dress' ? shirt : outfit === 'skirt' ? look.pants : null, modest = look.style === 'scarf';
+    const pants = skirt && !modest ? skin : look.pants;
     if (!seated) {
       const step = pose === 'walk' ? [0, 2, 0, -2][frame] : pose === 'dance' ? [2, -2][frame] : pose === 'wait' ? frame : 0;
       rect(c, pants, -3, hip, 3, 6 - Math.max(0, step)); rect(c, shoe, -4, -2 - Math.max(0, step), 4, 2);
@@ -194,12 +243,20 @@ function person(look, pose, frame, back) {
     } else if (!back) {
       rect(c, pants, -6, hip, 9, 3); rect(c, pants, -7, hip + 2, 3, 4); rect(c, shade(pants, 0.85), -2, hip + 2, 3, 4);
       rect(c, shoe, -8, -1, 4, 2); rect(c, shoe, -3, -1, 4, 2);
+      if (skirt) { rect(c, skirt, -7, hip, 10, modest ? 6 : 4); rect(c, shade(skirt, 0.8), -7, hip + (modest ? 5 : 3), 10, 1); }
     }
     const bob = (pose === 'walk' && frame % 2) || (['sleep', 'laugh'].includes(pose) && frame) ? 1 : 0;
     const chest = hip - 9 + bob;
     rect(c, shirt, -4, chest, 9, 9 - bob);
     rect(c, dark, 3, chest + 1, 2, 8 - bob);
     if (!back) rect(c, shade(shirt, 1.25), -3, chest + 1, 3, 1);
+    if (skirt && !seated) {
+      const sway = pose === 'walk' ? [0, 1, 0, -1][frame] : pose === 'dance' ? [1, -1][frame] : 0;
+      rect(c, skirt, -5, hip - 1, 11, 2); rect(c, skirt, -6 + sway, hip + 1, 13, modest ? 5 : 3);
+      rect(c, shade(skirt, 0.8), 3, hip, 3 + Math.max(0, sway), modest ? 6 : 4); rect(c, shade(skirt, 0.8), -6 + sway, hip + (modest ? 5 : 3), 13, 1);
+      rect(c, outfit === 'dress' ? look.accent : shade(skirt, 0.7), -4, hip - 2, 9, 1);
+    }
+    if (look.woman && !back) rect(c, skin, -2, chest, 3, 1);
 
     if (pose === 'walk') {
       const swing = [0, 1, 0, -1][frame];

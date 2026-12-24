@@ -213,11 +213,12 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             DispatchQueue.main.async { self.call("office.earn(winners, earned)", ["winners": winners, "earned": earned]) }
         }
         notify(agents, fresh)
-        DispatchQueue.main.async { self.crew.look(agents) }
         if agents != lastSent {
             lastSent = agents
             send("office.update(JSON.parse(json))", agents)
         }
+        // Sayfa yeni geleni önce kadroya alsın, ekip resmini sonra istesin.
+        DispatchQueue.main.async { self.crew.look(agents) }
         let board = records.board
         if board != lastBoard || !badges.isEmpty {
             lastBoard = board

@@ -203,6 +203,8 @@ internal sealed partial class OfficeForm : Form
             await view.EnsureCoreWebView2Async(environment);
             browserVersion = environment.BrowserVersionString;
             Prepare(view.CoreWebView2);
+            // Uygulama yenilenince sayfanın önbellekte kalan eski hali açılmasın.
+            await view.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache);
             view.CoreWebView2.Navigate(Page);
         }
         catch (WebView2RuntimeNotFoundException)
