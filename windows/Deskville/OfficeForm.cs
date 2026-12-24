@@ -21,7 +21,7 @@ internal sealed partial class OfficeForm : Form
     private readonly CancellationTokenSource closing = new();
     private readonly NotifyIcon tray = new();
     private readonly ToolStripMenuItem onTopItem, strollItem, notifyItem, soundItem;
-    private readonly StrollWindow stroll;
+    private readonly CrewStage crew;
     private Settings settings = Settings.Load();
     private WebView2? web;
     private bool reading, inFront;
@@ -44,7 +44,7 @@ internal sealed partial class OfficeForm : Form
             return item;
         }
         onTopItem = Item("Hep Üstte", () => SetOnTop(!settings.OnTop));
-        strollItem = Item("Ekranda Gezen Karakter", () => SetStroll(!settings.Stroll));
+        strollItem = Item("Ekranda Gezen Ekip", () => SetStroll(!settings.Stroll));
         notifyItem = Item("Bildirimler", () => SetNotify(!settings.Notify));
         soundItem = Item("Ses", () => { SetSound(!settings.Sound); Run($"office.setSound({Json.Write(settings.Sound)})"); });
         var office = new ToolStripMenuItem("Ofis");
@@ -61,7 +61,7 @@ internal sealed partial class OfficeForm : Form
         tray.MouseClick += (_, _) => ComeForward();
         tray.BalloonTipClicked += (_, _) => { if (noticeTarget is { } id) OpenSession(id); else ComeForward(); };
 
-        stroll = new StrollWindow(Ask, who => OpenSession(who.OpenId!), ComeForward, () => SetStroll(false), LogOnce);
+        crew = new CrewStage(Ask, OpenSession, ComeForward, () => SetStroll(false), LogOnce);
         SetOnTop(settings.OnTop);
         SetStroll(settings.Stroll);
         SetSound(settings.Sound);
@@ -112,12 +112,12 @@ internal sealed partial class OfficeForm : Form
         UpdateStroll();
     }
 
-    /// <summary>Karakter yalnızca ofis görünmüyorken gezer.</summary>
+    /// <summary>Ekip yalnızca ofis görünmüyorken ekrana çıkar.</summary>
     private void UpdateStroll()
     {
-        if (stroll == null) return; // pencere daha kurulurken de çağrılır
+        if (crew == null) return; // pencere daha kurulurken de çağrılır
         var inView = WindowState != FormWindowState.Minimized && (inFront || TopMost);
-        stroll.IsOut = reading && settings.Stroll && !inView && !closing.IsCancellationRequested;
+        crew.IsOut = reading && settings.Stroll && !inView && !closing.IsCancellationRequested;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -135,7 +135,7 @@ internal sealed partial class OfficeForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { stroll.Dispose(); tray.Dispose(); }
+        if (disposing) { crew.Dispose(); tray.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -332,7 +332,7 @@ internal sealed partial class OfficeForm : Form
     private void Apply(Step step)
     {
         foreach (var script in step.Scripts) Run(script);
-        stroll.See(step.Agents);
+        crew.See(step.Agents);
         var title = step.Waiting > 0 ? $"Deskville ({step.Waiting} bekliyor)" : "Deskville";
         if (Text != title) Text = tray.Text = title;
         if (settings.Notify && step.Notices.Count > 0) Announce(step.Notices);
@@ -407,7 +407,7 @@ internal sealed partial class OfficeForm : Form
     private async void ShowDiagnostics()
     {
         var report = await Task.Run(() => Diagnostics.Report(OfficeReader.DefaultHome, DateTimeOffset.Now));
-        report += $"WebView2: {browserVersion}\nGezen karakter: {(settings.Stroll ? stroll.Status : "kapalı")}\nSon hatalar:\n{AppFiles.RecentErrors()}";
+        report += $"WebView2: {browserVersion}\nEkrandaki ekip: {(settings.Stroll ? crew.Status : "kapalı")}\nSon hatalar:\n{AppFiles.RecentErrors()}";
         var copy = MessageBox.Show(this, report + "\n\nPanoya kopyalansın mı?", "Tanı bilgisi", MessageBoxButtons.YesNo);
         if (copy != DialogResult.Yes) return;
         try { Clipboard.SetText(report); }

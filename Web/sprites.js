@@ -134,7 +134,7 @@ function lookOf(id) {
   };
 }
 
-function head(c, look, top, back, eyes) {
+function head(c, look, top, back, eyes, mouth) {
   const { skin, hair } = look;
   const tuft = look.style === 'cap' ? look.cap : hair;
   rect(c, hair, -4, top, 9, 10);
@@ -152,6 +152,7 @@ function head(c, look, top, back, eyes) {
     rect(c, shade(skin, 0.86), -4, top + 8, 1, 1);
     rect(c, shade(skin, 0.86), 2, top + 8, 1, 1);
     if (look.beard) rect(c, shade(hair, 0.9), -4, top + 8, 8, 2);
+    if (mouth) rect(c, '#7a2f35', -2, top + 8, mouth === 'wide' ? 3 : 2, mouth === 'wide' ? 2 : 1);
     if (look.glasses) {
       rect(c, '#1d1a26', -4, top + 5, 3, 1); rect(c, '#1d1a26', 0, top + 5, 3, 1); rect(c, '#1d1a26', -1, top + 6, 1, 1);
     }
@@ -175,23 +176,26 @@ function head(c, look, top, back, eyes) {
   }
 }
 
-/** pose: walk | coffee | play | greet (ayakta el sallar) | type | ponder | wave | watch | sleep | laptop (yerde). Yüz sol-aşağı, sırt sağ-yukarı bakar. */
+// Yalnızca ekrandaki ekibin kullandığı duruşlar (crew.js): iki kare, sohbet ederken ağız da oynar.
+const CHAT = ['stand', 'listen', 'talk', 'laugh', 'cheer', 'dance', 'wait'];
+
+/** pose: walk | coffee | play | greet (ayakta el sallar) | CHAT'tekiler | type | ponder | wave | watch | sleep | laptop (yerde). Yüz sol-aşağı, sırt sağ-yukarı bakar. */
 function person(look, pose, frame, back) {
   return sprite(`p:${look.key}:${pose}:${frame}:${back}`, 40, 52, 20, 46, (c) => {
     const { shirt, pants, skin } = look;
     const dark = shade(shirt, 0.8);
     const shoe = '#3a2f38';
-    const seated = !['walk', 'coffee', 'play', 'greet'].includes(pose);
+    const seated = !['walk', 'coffee', 'play', 'greet', ...CHAT].includes(pose);
     const hip = seated ? -7 : -8;
     if (!seated) {
-      const step = pose === 'walk' ? [0, 2, 0, -2][frame] : 0;
+      const step = pose === 'walk' ? [0, 2, 0, -2][frame] : pose === 'dance' ? [2, -2][frame] : pose === 'wait' ? frame : 0;
       rect(c, pants, -3, hip, 3, 6 - Math.max(0, step)); rect(c, shoe, -4, -2 - Math.max(0, step), 4, 2);
       rect(c, shade(pants, 0.85), 1, hip, 3, 6 - Math.max(0, -step)); rect(c, shoe, 0, -2 - Math.max(0, -step), 4, 2);
     } else if (!back) {
       rect(c, pants, -6, hip, 9, 3); rect(c, pants, -7, hip + 2, 3, 4); rect(c, shade(pants, 0.85), -2, hip + 2, 3, 4);
       rect(c, shoe, -8, -1, 4, 2); rect(c, shoe, -3, -1, 4, 2);
     }
-    const bob = (pose === 'walk' && frame % 2) || (pose === 'sleep' && frame) ? 1 : 0;
+    const bob = (pose === 'walk' && frame % 2) || (['sleep', 'laugh'].includes(pose) && frame) ? 1 : 0;
     const chest = hip - 9 + bob;
     rect(c, shirt, -4, chest, 9, 9 - bob);
     rect(c, dark, 3, chest + 1, 2, 8 - bob);
@@ -202,8 +206,10 @@ function person(look, pose, frame, back) {
       rect(c, dark, -6, chest + 1, 2, 5 + swing); rect(c, skin, -6, chest + 6 + swing, 2, 2);
       rect(c, dark, 5, chest + 1, 2, 5 - swing); rect(c, skin, 5, chest + 6 - swing, 2, 2);
     }
-    head(c, look, chest - 10 + (pose === 'sleep' ? 1 : 0), back,
-      pose === 'sleep' ? 'closed' : pose === 'watch' || pose === 'laptop' ? 'down' : 'open');
+    const nod = pose === 'sleep' || (pose === 'listen' && frame) ? 1 : 0;
+    head(c, look, chest - 10 + nod, back,
+      ['sleep', 'laugh', 'dance'].includes(pose) || (pose === 'stand' && frame) ? 'closed' : pose === 'watch' || pose === 'laptop' ? 'down' : 'open',
+      pose === 'laugh' || pose === 'cheer' ? 'wide' : pose === 'talk' && frame ? 'small' : null);
 
     if (pose === 'play') {
       const reach = (y, color, w) => { rect(c, color, back ? 4 : -3 - w, y, w, 2); rect(c, skin, back ? 4 + w : -5 - w, y - (color === shirt ? frame : -frame), 2, 2); };
@@ -220,6 +226,14 @@ function person(look, pose, frame, back) {
       rect(c, shirt, 5, chest - 6, 2, 9); rect(c, skin, 5 + frame * 3, chest - 11, 3, 4); rect(c, skin, 5 + frame, chest - 8, 2, 2);
       rect(c, dark, -6, chest + 2, 2, 5); rect(c, skin, -6, chest + 7, 2, 2);
     }
+    // Kollar: (omuz, el) çiftleri; sol taraf yüzün baktığı yöndür.
+    const arms = (left, right) => [[-6, shirt, left], [5, dark, right]].forEach(([x, sleeve, [y, h, hx, hy]]) => { rect(c, sleeve, x, chest + y, 2, h); rect(c, skin, x + hx, chest + hy, 2, 2); });
+    if (pose === 'stand' || pose === 'listen') arms([2, 4, 0, 6], [2, 4, 0, 6]);
+    if (pose === 'talk') arms(frame ? [2, 3, -2, 1] : [2, 3, -2, 4], [2, 4, 0, 6]);
+    if (pose === 'laugh') arms([2, 3, 2, 5], [2, 3, -2, 5]);
+    if (pose === 'wait') arms([2, 4, 1, 6], [2, 4, -1, 6]);
+    if (pose === 'cheer') arms([-5, 9, -frame, -7], [-5, 9, frame, -7]);
+    if (pose === 'dance') arms(frame ? [-4, 7, -1, -6] : [2, 3, -2, 4], frame ? [2, 3, 2, 4] : [-4, 7, 1, -6]);
     if (pose === 'watch') {
       rect(c, dark, 3, chest + 3, 2, 4); rect(c, shirt, -6, chest + 3, 8, 2); rect(c, skin, -8, chest + 2, 2, 3);
       rect(c, '#f7e08a', -6, chest + 2, 2, 3);

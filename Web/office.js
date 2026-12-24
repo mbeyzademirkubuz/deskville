@@ -629,7 +629,7 @@ function earn(winners, earned) {
   shop.render();
 }
 
-window.office = { figure: stroll.figure, bubble: stroll.bubble, update, setSound, setNotify, sound, restore, earn, closed: people.closed, say: people.say, records: records.update, state: () => ({ actors, plan, camera, labels, design }) };
+window.office = { figure: crew.figure, bubble: crew.bubble, update, setSound, setNotify, sound, restore, earn, closed: people.closed, say: people.say, records: records.update, state: () => ({ actors, plan, camera, labels, design }) };
 renderHud();
 shop.render();
 requestAnimationFrame(frame);

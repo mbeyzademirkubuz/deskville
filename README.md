@@ -35,17 +35,21 @@ Verimliliğini artırır mı? Belki. Ofisine kedi aldırır mı? Kesinlikle.
 
 ## Ofise bakmasan da onlar sana bakar
 
-Başka bir uygulamaya geçince ofisten biri kalkıp ekranının altına gelir. Önce seni en uzun süredir bekleyen.
+Başka bir uygulamaya geçince o an işi olan herkes toplanıp ekranının altına gelir. Kendi aralarında sohbet eder, arada işlerine döner, kahve içer, dans ederler. İşi olmayan ofiste kalır.
 
 <div align="center">
-<img src="Assets/readme/gezen.gif" width="760" alt="Ekranın altında sağdan giren karakter el sallayıp yardımın lazım diyor">
+<img src="Assets/readme/ekip.gif" width="760" alt="Ekranın altında dört kişilik ekip: kediyi soruyorlar, biri yardım istiyor, biri işini bitirince hep birlikte kutluyorlar">
 </div>
 
-- **Tıkla:** sohbeti açılır, sıradaki bekleyen gelir.
-- **Üstüne gel:** durur ve kendini tanıtır.
-- **Sürükle:** havada çırpınır. Bırakınca düşer, alınmaz.
-- **Görmezden gel:** arada kahve içer, sonra yine el sallar. "Beni unutma!" dediği de olur.
-- **Yeter mi dedin:** sağ tıkla, "Ekranda Gezmesin".
+Lafın yarısı şaka, yarısı gerçek: "Sen ne yapıyorsun?" diyene verilen cevap o oturumun o anki işidir.
+
+- **Biri seni bekliyorsa** başında ünlemle el sallar. Uzun sürerse arkadaşları da seslenir.
+- **Biri işini bitirince** hep birlikte kutlarlar, sonra vedalaşıp yürüyerek çıkar.
+- **Biri takılınca** başından duman çıkar, ötekiler hâlini sorar.
+- **Tıkla:** sohbeti açılır.
+- **Üstüne gel:** susarlar, o da kendini tanıtır.
+- **Birini tutup taşı:** önce çığlık atar, sonra bütün ekip onu bıraktığın yere toplanır.
+- **Yeter mi dedin:** sağ tıkla, "Ekranda Gezmesinler".
 
 ## Maaş yok, coin var
 
@@ -140,7 +144,8 @@ Yapmaz. Deskville yalnızca bilgisayarındaki `~/.claude/sessions` ve `~/.claude
 | Ofisin bütün çizimi, iki sürümde ortak | `Web` |
 | Yeni eşya | `Web/items.js` içindeki `CATALOG`, sonra `Web/shop.js` içindeki `GROUPS` |
 | Yeni rozet | `Records.swift` ve `Records.cs` içindeki `Badge`, sonra `Web/records.js` içindeki `BADGE_ART` |
-| Gezen karakterin huyu suyu | `Stroll.swift` ve `Stroll.cs`, resimleri `Web/stroll.js` |
+| Ekrandaki ekibin huyu suyu | `Crew.swift` ve `Crew.cs`, resimleri `Web/crew.js` |
+| Ne konuştukları | `Chatter.swift` ve `Chatter.cs` |
 
 Ofisteki her piksel kodla çizilir. **Bir kural ya da rozet değişince iki dilde de değiştir**; Windows testleri terminal kurallarını ve metinleri Swift kaynağıyla karşılaştırır.
 

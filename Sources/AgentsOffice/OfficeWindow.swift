@@ -23,7 +23,7 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     /// Pencere arkada kalınca macOS zamanlayıcıyı uyutmasın, sesler geç gelmesin.
     private let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Oturum durumunu izliyor")
     private lazy var notifier = Notifier { [weak self] in self?.openSession($0) }
-    private lazy var stroll = StrollWindow(ask: { [weak self] in self?.ask($0, $1, $2) }, request: { [weak self] in self?.answer($0) })
+    private lazy var crew = CrewStage(ask: { [weak self] in self?.ask($0, $1, $2) }, request: { [weak self] in self?.answer($0) })
     private let store = OfficeStore()
     // Aşağıdakiler yalnızca `queue` üzerinde kullanılır.
     private var lastSent: [OfficeAgent]?
@@ -82,22 +82,22 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         updateStroll()
     }
 
-    // MARK: Ekranda gezen karakter
+    // MARK: Ekrandaki ekip
 
     func setStroll(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Setting.stroll)
         updateStroll()
     }
 
-    /// Ofis zaten görünürken gezmez: ya uygulama öndedir ya da pencere hep üsttedir.
+    /// Ofis zaten görünürken ekranda gezmezler: ya uygulama öndedir ya da pencere hep üsttedir.
     private func updateStroll() {
         let inView = NSApp.isActive || (window.level == .floating && window.isVisible && !window.isMiniaturized)
-        stroll.isOut = timer != nil && UserDefaults.standard.bool(forKey: Setting.stroll) && !inView
+        crew.isOut = timer != nil && UserDefaults.standard.bool(forKey: Setting.stroll) && !inView
     }
 
-    private func answer(_ request: StrollWindow.Request) {
+    private func answer(_ request: CrewStage.Request) {
         switch request {
-        case .chat(let visitor): if let id = visitor.openId { openSession(id) }
+        case .chat(let id): openSession(id)
         case .hide: setStroll(false)
         case .office:
             window.deminiaturize(nil)
@@ -213,7 +213,7 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             DispatchQueue.main.async { self.call("office.earn(winners, earned)", ["winners": winners, "earned": earned]) }
         }
         notify(agents, fresh)
-        DispatchQueue.main.async { self.stroll.look(agents) }
+        DispatchQueue.main.async { self.crew.look(agents) }
         if agents != lastSent {
             lastSent = agents
             send("office.update(JSON.parse(json))", agents)

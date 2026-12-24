@@ -269,6 +269,9 @@ public class ReadingTests
         string Read(params string[] path) => File.ReadAllText(Path.Combine([root.FullName, .. path]));
         string[] Texts(string code) => Regex.Matches(code, "\"([^\"\\\\\n]+)\"").Select(m => m.Groups[1].Value).ToArray();
 
+        // Söylenen sözler; anahtar ve tür adları sayılmaz.
+        string[] Spoken(string code) => [.. Texts(code).Where(t => t.Any(char.IsLetter) && (t.Contains(' ') || t.EndsWith('.') || t.EndsWith('!') || t.EndsWith('?')))];
+
         var swift = Read("Sources", "OfficeCore", "ActivityClassifier.swift");
         var sharp = Read("windows", "OfficeCore", "ActivityClassifier.cs");
         var swiftRules = Regex.Matches(swift, "\\(#\"(.+)\"#, \\.(\\w+), \"(.+)\"\\)").Select(m => (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value)).ToList();
@@ -279,7 +282,13 @@ public class ReadingTests
 
         var missing = Texts(swift).Where(t => !t.StartsWith('#') && !t.Contains('\\')).Except(Texts(sharp)).ToList();
         Assert.Empty(missing);
-        Assert.Empty(Texts(Read("Sources", "OfficeCore", "Stroll.swift")).Except(Texts(Read("windows", "OfficeCore", "Stroll.cs"))));
+        // Ekrandaki ekibin sözleri ve sıraları.
+        foreach (var name in new[] { "Chatter", "Crew" })
+        {
+            string[] mac = Spoken(Read("Sources", "OfficeCore", name + ".swift")), windows = Spoken(Read("windows", "OfficeCore", name + ".cs"));
+            Assert.NotEmpty(mac);
+            Assert.Equal(mac.Order(), windows.Order());
+        }
         var badges = Texts(Read("Sources", "OfficeCore", "Records.swift"));
         foreach (var badge in Badge.All) Assert.Subset(badges.ToHashSet(), new HashSet<string> { badge.Name, badge.Text });
     }

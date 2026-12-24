@@ -472,86 +472,154 @@ private var calendar: Calendar { var c = Calendar(identifier: .gregorian); c.tim
     #expect(partial.earned == 5 && partial.records?.done == 4)
 }
 
-/// Sahneyi hızlı ileri sarar; `random` hep ortayı verir.
+/// Ekibi hızlı ileri sarar. Şans, tohumu belli bir dizidir; her çalıştırmada aynı.
 private struct Stage {
-    var stroll = Stroll { ($0.lowerBound + $0.upperBound) / 2 }
-    var now = 0.0, scene: Stroll.Scene?
+    var crew: Crew
+    var now = 0.0, figures: [Crew.Figure] = []
     let width = 1500.0
 
-    /// Geçen sahneleri, art arda aynı olanları tek sayarak döner.
-    mutating func run(_ seconds: Double, _ agents: [OfficeAgent], hovered: Bool = false) -> [Stroll.Scene?] {
-        var seen: [Stroll.Scene?] = []
-        stroll.look(agents, now: now)
-        for _ in 0..<Int(seconds * 20) {
-            now += 50
-            scene = stroll.step(now: now, width: width, hovered: hovered)
-            if seen.isEmpty || seen.last! != scene { seen.append(scene) }
+    init(seed: UInt32 = 1) {
+        var state = seed
+        crew = Crew { range in
+            state = state &* 1_664_525 &+ 1_013_904_223
+            return range.lowerBound + Double(state) / 4_294_967_296 * (range.upperBound - range.lowerBound)
         }
-        return seen
     }
+
+    /// Her adımdaki görüntü; saniyede 20 adım.
+    @discardableResult
+    mutating func run(_ seconds: Double, _ agents: [OfficeAgent], hovered: String? = nil) -> [[Crew.Figure]] {
+        crew.look(agents, now: now)
+        return (0..<Int(seconds * 20)).map { _ in
+            now += 50
+            figures = crew.step(now: now, width: width, hovered: hovered)
+            return figures
+        }
+    }
+
+    subscript(id: String) -> Crew.Figure? { figures.first { $0.who.id == id } }
 }
 
-@Test func waitingAgentWalksInFromTheRightAndAsksForHelp() throws {
-    var stage = Stage()
-    let agent = worker("a", .waiting, badge: "ABC-1", openId: "x")
-    let first = try #require(stage.run(0.05, [agent]).first ?? nil)
-    #expect(first.pose == .walk && !first.facesRight && first.x > stage.width)
-    let arrival = stage.run(6, [agent]).compactMap { $0 }
-    #expect(zip(arrival, arrival.dropFirst()).allSatisfy { $1.x <= $0.x }, "sola doğru gelir")
-    #expect(stage.scene?.pose == .wave && stage.scene?.says?.title == "Yardımın lazım!" && stage.scene?.says?.detail.contains("ABC-1") == true)
-    #expect(stage.scene.map { (900...1240).contains($0.x) } == true)
-    // Sonra kendi kendine takılır, arada yeniden el sallar ve hiç ekrandan çıkmaz.
-    let life = stage.run(600, [agent]).compactMap { $0 }
-    let poses = Set(life.map(\.pose))
-    #expect(poses.contains(.walk) && poses.contains(.wave) && !poses.isDisjoint(with: [.coffee, .play]))
-    #expect(life.allSatisfy { (0...stage.width).contains($0.x) } && Set(life.map(\.facesRight)).count == 2)
-    #expect(Set(life.compactMap { $0.says?.title }).count == 4)
+private func said(_ film: [[Crew.Figure]]) -> [String] {
+    film.flatMap { $0.compactMap { $0.says?.title } }.reduce(into: []) { if $0.last != $1 { $0.append($1) } }
 }
 
-@Test func answeredOrOpenedVisitorMakesRoomForTheNext() {
+@Test func everyActiveAgentStaysOnScreenAndChats() {
     var stage = Stage()
-    let one = worker("a", .waiting, since: 1, openId: "x"), two = worker("b", .waiting, since: 2, openId: "x")
-    _ = stage.run(8, [two, one])
-    #expect(stage.scene?.visitor.id == "a", "en uzun bekleyen")
-    stage.stroll.open(now: stage.now)
-    let change = stage.run(12, [two, one])
-    #expect(change.contains(nil) && stage.scene?.visitor.id == "b")
-    stage.stroll.open(now: stage.now)
-    _ = stage.run(12, [two, one])
-    #expect(stage.scene == nil, "ikisine de bakıldı, başka kimse yok")
-    _ = stage.run(330, [two, one])
-    _ = stage.run(8, [two, one])
-    #expect(stage.scene?.visitor.id == "a", "hâlâ cevapsızsa yeniden gelir")
+    let team = [worker("a", badge: "ABC-1"), worker("b", badge: "ABC-2"), worker("c", .background, badge: "ABC-3"), worker("d", .idle), worker("e", .idle)]
+    stage.run(25, team)
+    #expect(stage.figures.map(\.who.id) == ["a", "b", "c"], "boştakiler gelmez")
+    let film = stage.run(600, team)
+    #expect(film.allSatisfy { $0.count == 3 && $0.allSatisfy { (0...stage.width).contains($0.x) } }, "kimse çıkıp gitmez")
+    #expect(film.allSatisfy { $0.filter { $0.says != nil }.count <= 1 }, "balonlar üst üste binmesin diye tek kişi konuşur")
+    #expect(Set(film.flatMap { $0.filter { $0.says != nil }.map(\.who.id) }).count == 3 && Set(said(film)).count > 40)
+    let poses = Set(film.flatMap { $0.map(\.pose) })
+    #expect(poses.isSuperset(of: [.talk, .listen, .laugh, .work, .coffee, .walk]), "\(poses)")
+    // Konuşan ile dinleyen birbirine döner.
+    let pairs = film.compactMap { figures -> (Crew.Figure, Crew.Figure)? in
+        guard let speaker = figures.first(where: { $0.pose == .talk }), let listener = figures.first(where: { $0.pose == .listen }), figures.count(where: { $0.pose == .listen }) == 1 else { return nil }
+        return (speaker, listener)
+    }
+    #expect(!pairs.isEmpty && pairs.allSatisfy { $1.facesRight == ($0.x > $1.x) })
 }
 
-@Test func visitorReactsWhereItStands() {
-    var stage = Stage()
-    _ = stage.run(20, [worker("a", since: 5), worker("b", since: 1)])
-    #expect(stage.scene?.visitor.id == "a" && stage.scene?.pose == .work)
-    _ = stage.run(5, [worker("a", since: 5), worker("c", since: 9)])
-    #expect(stage.scene?.visitor.id == "a", "yenisi başladı diye yerini bırakmaz")
-    let x = stage.scene?.x
-    _ = stage.run(0.2, [worker("a", .waiting)])
-    #expect(stage.scene?.pose == .wave && stage.scene?.x == x, "olduğu yerde el sallar")
-    _ = stage.run(0.2, [worker("a", stuck: 1)])
-    #expect(stage.scene?.pose == .stuck)
-    #expect(stage.run(12, []).last! == nil, "oturum kapandı, çıkıp gitti")
+/// Asıl söz: kimse ekranın ortasında yok olmaz, bir yerden bir yere sıçramaz.
+@Test func nobodyVanishesOrJumpsWhileTheOfficeChanges() {
+    var stage = Stage(seed: 7), dice = SystemRandomNumberGenerator(), before: [String: Double] = [:], seen = 0
+    for _ in 0..<1500 {
+        let states: [AgentState] = [.working, .working, .waiting, .background, .idle, .idle]
+        var team = (0..<6).filter { _ in Int.random(in: 0..<5, using: &dice) > 0 }.map { worker("s\($0)", states.randomElement(using: &dice)!, stuck: Int.random(in: 0..<9, using: &dice) == 0 ? 1 : nil, openId: "x") }
+        if let owner = team.first { team += (0..<Int.random(in: 0..<4, using: &dice)).map { worker("r\($0)", of: owner.id) } }
+        for figures in stage.run(Double.random(in: 0.05...6, using: &dice), team) {
+            let after = Dictionary(uniqueKeysWithValues: figures.map { ($0.who.id, $0.x) })
+            for (id, x) in before {
+                if let next = after[id] { #expect(abs(next - x) <= 6) } else { #expect(x < 0 || x > stage.width, "\(id) ekranın ortasında kayboldu: \(x)") }
+            }
+            for (id, x) in after where before[id] == nil { #expect(x < 0 || x > stage.width, "\(id) ekranın ortasında belirdi: \(x)") }
+            #expect(figures.count { $0.says != nil } <= 1)
+            before = after
+            seen = max(seen, figures.count)
+        }
+        if let id = before.keys.randomElement(), Bool.random() { stage.crew.open(id, now: stage.now) }
+    }
+    #expect(seen >= 6)
+    stage.run(60, [])
+    #expect(stage.figures.isEmpty, "herkes çıktı, ekran dışında unutulan yok")
 }
 
-@Test func hoveringStopsTheWalkAndCarryingMovesIt() {
+@Test func waitingAgentCallsUntilItsChatIsOpened() {
     var stage = Stage()
-    let agent = worker("a", .waiting, badge: "ABC-1")
-    _ = stage.run(1, [agent])
-    let x = stage.scene?.x
-    _ = stage.run(3, [agent], hovered: true)
-    #expect(stage.scene?.x == x && stage.scene?.pose == .wave && stage.scene?.says?.title == "ABC-1")
-    stage.stroll.grab()
-    _ = stage.run(5, [agent], hovered: true)
-    #expect(stage.scene?.x == x && stage.scene?.pose == .walk, "elde çırpınır, kendi yürümez")
-    stage.stroll.drop(at: 300, now: stage.now)
-    _ = stage.run(0.5, [agent])
-    #expect(stage.scene?.x == 300 && stage.scene?.pose == .stand)
-    stage.stroll.vanish()
-    _ = stage.run(0.1, [agent])
-    #expect(stage.scene.map { $0.x > stage.width } == true, "yeniden sağdan girer")
+    let team = [worker("a", .waiting, badge: "ABC-1", openId: "x"), worker("b", badge: "ABC-2")]
+    let arrival = stage.run(12, team)
+    #expect(said(arrival).first == "Yardımın lazım!" && stage["a"]?.who.tone == "waiting")
+    #expect(arrival.contains { $0.contains { $0.says?.detail.hasPrefix("ABC-1") == true } })
+    let life = stage.run(300, team)
+    #expect(Set(said(life)).isSuperset(of: Chatter.calls) && said(life).contains { $0.contains("ABC-1") }, "arkadaşı da seslenir")
+    let poses: Set<Crew.Pose> = Set(life.flatMap { $0.filter { $0.who.id == "a" }.map(\.pose) })
+    #expect(poses.isSuperset(of: [.wave, .call, .wait]))
+    stage.crew.open("a", now: stage.now)
+    let calm = said(stage.run(200, team))
+    #expect(calm.contains("Geldi sonunda!") && Set(calm).isDisjoint(with: Chatter.calls) && stage["a"]?.who.tone == "calm")
+    #expect(!Set(said(stage.run(110, team)) + said(stage.run(30, team))).isDisjoint(with: Chatter.calls), "hâlâ cevapsızsa yeniden seslenir")
+    #expect(said(stage.run(10, [worker("a", badge: "ABC-1"), team[1]])).contains("Cevap geldi, devam!"))
+}
+
+@Test func finishedAgentCelebratesSaysGoodbyeAndWalksOut() {
+    var stage = Stage()
+    let team = [worker("a"), worker("b"), worker("c")]
+    stage.run(20, team)
+    let party = stage.run(9, [worker("a", .idle), team[1], team[2]])
+    #expect(said(party).contains("Bitti!") && party.contains { $0.count { $0.pose == .cheer } == 3 }, "hep birlikte kutlarlar")
+    stage.run(5, team)
+    let back = stage.run(60, team)
+    #expect(!said(back).contains("Ben kaçtım!") && back.last!.count == 3, "yeniden işe başlayan gitmez")
+    for _ in 0..<60 { stage.run(1, [worker("a", .idle), team[1], team[2]]) }
+    #expect(stage.figures.map(\.who.id) == ["b", "c"])
+    // Oturumu kapanan kutlama yapmadan vedalaşır.
+    let leaving = stage.run(20, [team[1]])
+    #expect(said(leaving).contains("Ben kaçtım!") && !said(leaving).contains("Bitti!") && stage.figures.map(\.who.id) == ["b"])
+}
+
+@Test func newcomerIsWelcomed() {
+    var stage = Stage()
+    #expect(!said(stage.run(20, [worker("a"), worker("b")])).contains("Selam!"), "hep birlikte gelirken selamlaşmazlar")
+    let film = said(stage.run(25, [worker("a"), worker("b"), worker("c", badge: "ABC-9")]))
+    let hello = film.firstIndex(of: "Selam!")
+    #expect(hello != nil && film[hello! + 1] == "Hoş geldin! Ne iş?" && film[hello! + 2] == "Kod yazıyorum.")
+}
+
+@Test func hoveringIntroducesAndCarryingMovesTheWholeCrew() throws {
+    var stage = Stage()
+    let team = [worker("a", badge: "ABC-1"), worker("b", badge: "ABC-2"), worker("c", badge: "ABC-3")]
+    stage.run(20, team)
+    let x = try #require(stage["a"]?.x)
+    stage.run(5, team, hovered: "a")
+    #expect(stage["a"]?.x == x && stage["a"]?.says?.title == "ABC-1" && stage["b"]?.says == nil && stage["b"]?.facesRight == false, "susup ona bakarlar")
+    stage.crew.grab("a")
+    stage.crew.carry("a", to: 400)
+    stage.run(3, team, hovered: "a")
+    #expect(stage["a"]?.x == 400 && Chatter.screams.contains(stage["a"]?.says?.title ?? ""))
+    stage.crew.drop("a", at: 300, width: stage.width, now: stage.now)
+    stage.run(0.5, team)
+    #expect(stage["a"]?.x == 300 && stage["a"]?.pose == .stand)
+    #expect(said(stage.run(20, team)).contains("Burası güzelmiş, toplanın!"))
+    let life = stage.run(1200, team)
+    #expect(life.allSatisfy { $0.allSatisfy { $0.x < 600 } }, "kullanıcının seçtiği yerde kalırlar")
+    stage.crew.vanish()
+    stage.run(0.05, team)
+    #expect(stage.figures.allSatisfy { $0.x < 0 }, "yeniden yakın kenardan girerler")
+}
+
+@Test func crowdFitsAndRobotsStandNextToTheirOwner() {
+    var stage = Stage()
+    let crowd = (0..<20).map { worker("s\($0)", $0 == 19 ? .waiting : .working, since: Double($0)) } + [worker("r", of: "s3")]
+    stage.run(0.05, crowd)
+    stage.run(30, crowd)
+    #expect(stage.figures.count == Crew.most && stage["s19"] != nil && stage["r"] == nil, "sığmazsa bekleyen öne geçer, robot dışarıda kalır")
+    let xs = stage.figures.map(\.x).sorted()
+    #expect(xs.first! >= 0 && xs.last! <= stage.width)
+    var small = Stage()
+    small.run(20, [worker("a"), worker("b"), worker("c")])
+    small.run(20, [worker("a"), worker("b"), worker("c"), worker("r1", of: "a"), worker("r2", of: "a")])
+    #expect(small.figures.map(\.who.id) == ["a", "r1", "r2", "b", "c"])
 }

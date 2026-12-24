@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let sound = NSMenuItem(title: "Ses", action: #selector(toggleSound), keyEquivalent: "s")
         let notify = NSMenuItem(title: "Bildirimler", action: #selector(toggleNotify), keyEquivalent: "b")
         let jump = NSMenuItem(title: "Bekleyene Atla", action: #selector(jumpToWaiting), keyEquivalent: "b")
-        let stroll = NSMenuItem(title: "Ekranda Gezen Karakter", action: #selector(toggleStroll), keyEquivalent: "")
+        let stroll = NSMenuItem(title: "Ekranda Gezen Ekip", action: #selector(toggleStroll), keyEquivalent: "")
         jump.keyEquivalentModifierMask = [.control, .option]
         [onTop, sound, notify, jump, stroll].forEach { $0.target = self }
         add("Deskville", [
