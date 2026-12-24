@@ -8,8 +8,15 @@ internal static partial class Program
     private const int AnyProcess = -1;
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args is [Updater.TakePlaceOf, var folder, var old])
+        {
+            try { Updater.Settle(folder, int.Parse(old)); }
+            catch (Exception e) { Crash(e); }
+            return;
+        }
+
         // İki ofis aynı coin dosyasına yazmasın: ikinci açılış, açık olan pencereyi öne getirir.
         using var single = new Mutex(true, @"Local\Deskville", out var first);
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Deskville.Goster");
@@ -26,7 +33,7 @@ internal static partial class Program
         try
         {
             CoreWebView2Environment.SetLoaderDllFolderPath(AppContext.BaseDirectory);
-            using var office = new OfficeForm();
+            using var office = new OfficeForm(justUpdated: args.Contains(Updater.Restarted));
             var waiter = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => office.ComeForward(), null, Timeout.Infinite, executeOnlyOnce: false);
             Application.Run(office);
             waiter.Unregister(null);

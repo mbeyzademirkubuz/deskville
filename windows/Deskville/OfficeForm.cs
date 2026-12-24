@@ -22,15 +22,17 @@ internal sealed partial class OfficeForm : Form
     private readonly NotifyIcon tray = new();
     private readonly ToolStripMenuItem onTopItem, strollItem, notifyItem, soundItem;
     private readonly CrewStage crew;
+    private readonly Updater updater;
     private Settings settings = Settings.Load();
     private WebView2? web;
-    private bool reading, inFront;
+    private bool reading, inFront, justUpdated;
     /// Son bildirime tıklanınca açılacak sohbet.
     private string? noticeTarget;
     private string lastError = "", browserVersion = "açılmadı";
 
-    public OfficeForm()
+    public OfficeForm(bool justUpdated)
     {
+        this.justUpdated = justUpdated;
         Text = "Deskville";
         BackColor = Color.FromArgb(0x1d, 0x1f, 0x38);
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
@@ -48,7 +50,7 @@ internal sealed partial class OfficeForm : Form
         notifyItem = Item("Bildirimler", () => SetNotify(!settings.Notify));
         soundItem = Item("Ses", () => { SetSound(!settings.Sound); Run($"office.setSound({Json.Write(settings.Sound)})"); });
         var office = new ToolStripMenuItem("Ofis");
-        office.DropDownItems.AddRange(Item("Bekleyene Atla", Jump, "Ctrl+Alt+B"), new ToolStripSeparator(), onTopItem, strollItem, notifyItem, soundItem,
+        office.DropDownItems.AddRange(Item("Bekleyene Atla", Jump, "Ctrl+Alt+B"), Item("Güncellemelere Bak", () => updater!.Look(byHand: true)), new ToolStripSeparator(), onTopItem, strollItem, notifyItem, soundItem,
             new ToolStripSeparator(), Item("Tanı Bilgisi", ShowDiagnostics), Item("Çık", Close));
         var bar = new MenuStrip();
         bar.Items.Add(office);
@@ -61,6 +63,7 @@ internal sealed partial class OfficeForm : Form
         tray.MouseClick += (_, _) => ComeForward();
         tray.BalloonTipClicked += (_, _) => { if (noticeTarget is { } id) OpenSession(id); else ComeForward(); };
 
+        updater = new Updater(OnWindow, (news, busy) => Run($"office.setUpdate({Json.Write(news)}, {Json.Write(busy)})"), Say, Close, closing.Token);
         crew = new CrewStage(Ask, OpenSession, ComeForward, () => SetStroll(false), LogOnce);
         SetOnTop(settings.OnTop);
         SetStroll(settings.Stroll);
@@ -264,7 +267,11 @@ internal sealed partial class OfficeForm : Form
                 Run(engine.Restore());
                 SetNotify(settings.Notify);
                 StartReading();
+                updater.PageIsReady();
+                if (justUpdated) Say("Deskville güncellendi.");
+                justUpdated = false;
                 break;
+            case "update": updater.Update(); break;
             case "notify": SetNotify(message.Flag("on")); break;
             case "sound": SetSound(message.Flag("on")); break;
             case "jump": Jump(); break;

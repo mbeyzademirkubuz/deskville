@@ -101,13 +101,18 @@ cd deskville && ./build.sh && open dist/Deskville.app
 
 > Dürüst olalım: Windows sürümü yazıldı ve testleri geçiyor ama gerçek bir Windows bilgisayarda henüz çalıştırılmadı. İlk sen denersen ne gördüğünü yaz.
 
-.NET 11 SDK gerekir, Mac'te de derlenir:
+[Git](https://git-scm.com) ve .NET 11 SDK gerekir:
 
-```bash
-windows/build.sh
+```powershell
+git clone https://github.com/mbeyzademirkubuz/deskville.git
+cd deskville
+dotnet publish windows\Deskville -c Release -o dist\windows\Deskville
+dist\windows\Deskville\Deskville.exe
 ```
 
-`dist/Deskville Windows.zip` çıkar. Zip'i bir klasöre aç, `Deskville.exe`'yi çalıştır; `Web` klasörü ve `WebView2Loader.dll` yanında kalsın. Uygulama imzasız olduğu için Windows "bilinmeyen yayımcı" uyarısı gösterir.
+Uygulama imzasız olduğu için Windows "bilinmeyen yayımcı" uyarısı gösterebilir.
+
+Mac'te `windows/build.sh` da `dist/Deskville Windows.zip` üretir. Zip'ten açılan kopya kendini güncelleyemez; `Web` klasörü ve `WebView2Loader.dll` exe'nin yanında kalmalı.
 
 <details>
 <summary>Mac sürümünden farkları</summary>
@@ -121,9 +126,17 @@ windows/build.sh
 
 </details>
 
+### Güncelleme
+
+GitHub'da yenisi çıkınca ofisin sağ üstünde yeşil bir **Güncelle** düğmesi belirir. Üstüne gelince neyin değiştiği yazar, basınca Deskville son halini indirir, derler ve kendini yeniden açar. Beklemek istemezsen menüde "Güncellemelere Bak" var.
+
+- Yeni sürüm derlenemezse eskisi çalışmaya devam eder.
+- Koda kendin dokunduysan değişikliklerinin üstüne yazmaz, ne yapman gerektiğini söyler.
+- Bunun için indirdiğin `deskville` klasörü bilgisayarında kalmalı. Mac'te uygulamayı bir kez açtıktan sonra Uygulamalar klasörüne taşıyabilirsin, nereden derlendiğini hatırlar.
+
 ## Ofis dedikodu yapar mı?
 
-Yapmaz. Deskville yalnızca bilgisayarındaki `~/.claude/sessions` ve `~/.claude/projects` klasörlerini okur, oraya hiçbir şey yazmaz ve **internete çıkmaz**. Yazdıkları yalnızca kendi kaydı ve ayarları (Mac'te `~/Library/Application Support/Deskville/ofis.json`). Kaydı silersen ofis baştan başlar, kedi dahil.
+Yapmaz. Deskville yalnızca bilgisayarındaki `~/.claude/sessions` ve `~/.claude/projects` klasörlerini okur, oraya hiçbir şey yazmaz ve hakkında **hiçbir şey göndermez**. İnternete yalnızca güncelleme için çıkar: açılışta ve 6 saatte bir `git fetch` ile GitHub'da yenisi var mı diye bakar. Windows'ta güncelleme derlenirken NuGet'ten paket de inebilir. Yazdıkları yalnızca kendi kaydı ve ayarları (Mac'te `~/Library/Application Support/Deskville/ofis.json`). Kaydı silersen ofis baştan başlar, kedi dahil.
 
 ## Bilmen gerekenler
 
@@ -148,6 +161,7 @@ Yapmaz. Deskville yalnızca bilgisayarındaki `~/.claude/sessions` ve `~/.claude
 | Yeni rozet | `Records.swift` ve `Records.cs` içindeki `Badge`, sonra `Web/records.js` içindeki `BADGE_ART` |
 | Ekrandaki ekibin huyu suyu | `Crew.swift` ve `Crew.cs`, resimleri `Web/crew.js` |
 | Ne konuştukları | `Chatter.swift` ve `Chatter.cs` |
+| Güncelleme | `SourceFolder` ve `Updater` (iki dilde de) |
 
 Ofisteki her piksel kodla çizilir. **Bir kural ya da rozet değişince iki dilde de değiştir**; Windows testleri terminal kurallarını ve metinleri Swift kaynağıyla karşılaştırır.
 

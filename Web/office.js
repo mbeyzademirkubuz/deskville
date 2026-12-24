@@ -575,6 +575,16 @@ function setNotify(state) {
   setSwitch(notifyButton, 'Bildirimler', state === 'on');
 }
 notifyButton.addEventListener('click', () => host.send({ type: 'notify', on: notifyState !== 'on', settings: notifyState === 'denied' }));
+
+/** news: yeni sürümdeki değişikliklerin başlıkları. Yenisi yoksa düğme görünmez. */
+const updateButton = document.getElementById('update');
+function setUpdate(news, busy) {
+  updateButton.hidden = !news.length && !busy;
+  updateButton.disabled = busy;
+  updateButton.textContent = busy ? 'Güncelleniyor…' : 'Güncelle';
+  updateButton.title = busy ? 'Yeni sürüm hazırlanıyor. Bitince Deskville kendini yeniden açar.' : ['Yeni sürümde:', ...news.slice(0, 8).map((title) => '• ' + title), ...(news.length > 8 ? [`ve ${news.length - 8} değişiklik daha`] : [])].join('\n');
+}
+updateButton.addEventListener('click', () => host.send({ type: 'update' }));
 [[soundButton, 'speaker'], [notifyButton, 'bell']].forEach(([button, icon]) => button.append(iconCanvas(icon)));
 
 // ---------------------------------------------------------------- döngü
@@ -634,7 +644,7 @@ function earn(winners, earned) {
   shop.render();
 }
 
-window.office = { figure: crew.figure, bubble: crew.bubble, update, setSound, setNotify, sound, restore, earn, closed: people.closed, say: people.say, records: records.update, state: () => ({ actors, plan, camera, labels, design }) };
+window.office = { figure: crew.figure, bubble: crew.bubble, update, setSound, setNotify, setUpdate, sound, restore, earn, closed: people.closed, say: people.say, records: records.update, state: () => ({ actors, plan, camera, labels, design }) };
 renderHud();
 shop.render();
 requestAnimationFrame(frame);

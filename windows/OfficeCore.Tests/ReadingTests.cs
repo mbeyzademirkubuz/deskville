@@ -289,6 +289,7 @@ public class ReadingTests
             Assert.NotEmpty(mac);
             Assert.Equal(mac.Order(), windows.Order());
         }
+        Assert.Empty(Spoken(Read("Sources", "OfficeCore", "SourceFolder.swift")).Except(Texts(Read("windows", "OfficeCore", "SourceFolder.cs"))));
         var badges = Texts(Read("Sources", "OfficeCore", "Records.swift"));
         foreach (var badge in Badge.All) Assert.Subset(badges.ToHashSet(), new HashSet<string> { badge.Name, badge.Text });
     }

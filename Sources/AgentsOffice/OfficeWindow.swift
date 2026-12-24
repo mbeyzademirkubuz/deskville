@@ -24,6 +24,10 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     private let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Oturum durumunu izliyor")
     private lazy var notifier = Notifier { [weak self] in self?.openSession($0) }
     private lazy var crew = CrewStage(ask: { [weak self] in self?.ask($0, $1, $2) }, request: { [weak self] in self?.answer($0) })
+    private lazy var updater = Updater(
+        show: { [weak self] in self?.call("office.setUpdate(news, busy)", ["news": $0, "busy": $1]) },
+        say: { [weak self] in self?.call("office.say(text)", ["text": $0]) })
+    private var justUpdated = CommandLine.arguments.contains(Updater.restarted)
     private let store = OfficeStore()
     // Aşağıdakiler yalnızca `queue` üzerinde kullanılır.
     private var lastSent: [OfficeAgent]?
@@ -132,6 +136,8 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         }
     }
 
+    func lookForUpdate() { updater.look(byHand: true) }
+
     /// Uygulama kapanırken son dakikalar kaybolmasın.
     func saveNow() { queue.sync { persist() } }
 
@@ -146,6 +152,13 @@ final class OfficeWindow: NSObject, WKScriptMessageHandler, WKNavigationDelegate
             call("office.restore(design, earned)", ["design": office.design ?? "", "earned": office.earned])
             setNotify(UserDefaults.standard.bool(forKey: Setting.notify))
             startReading()
+            updater.pageIsReady()
+            if justUpdated {
+                justUpdated = false
+                call("office.say(text)", ["text": "Deskville güncellendi."])
+            }
+        case "update":
+            updater.update()
         case "notify":
             if body["settings"] as? Bool == true { Notifier.openSystemSettings() }
             setNotify(body["on"] as? Bool ?? false)

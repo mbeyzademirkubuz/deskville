@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillTerminate(_ notification: Notification) { office?.saveNow() }
 
     @objc private func jumpToWaiting() { office?.jumpToWaiting() }
+    @objc private func lookForUpdate() { office?.lookForUpdate() }
     @objc private func toggleOnTop() { office?.setOnTop(!UserDefaults.standard.bool(forKey: Setting.onTop)) }
     @objc private func toggleNotify() { office?.setNotify(!UserDefaults.standard.bool(forKey: Setting.notify)) }
     @objc private func toggleSound() { office?.setSound(!UserDefaults.standard.bool(forKey: Setting.sound)) }
@@ -48,10 +49,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let notify = NSMenuItem(title: "Bildirimler", action: #selector(toggleNotify), keyEquivalent: "b")
         let jump = NSMenuItem(title: "Bekleyene Atla", action: #selector(jumpToWaiting), keyEquivalent: "b")
         let stroll = NSMenuItem(title: "Ekranda Gezen Ekip", action: #selector(toggleStroll), keyEquivalent: "")
+        let update = NSMenuItem(title: "Güncellemelere Bak", action: #selector(lookForUpdate), keyEquivalent: "")
         jump.keyEquivalentModifierMask = [.control, .option]
-        [onTop, sound, notify, jump, stroll].forEach { $0.target = self }
+        [onTop, sound, notify, jump, stroll, update].forEach { $0.target = self }
         add("Deskville", [
             jump,
+            update,
             .separator(),
             NSMenuItem(title: "Deskville'i Gizle", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
             .separator(),

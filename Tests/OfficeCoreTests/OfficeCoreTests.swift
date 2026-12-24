@@ -623,3 +623,88 @@ private func said(_ film: [[Crew.Figure]]) -> [String] {
     small.run(20, [worker("a"), worker("b"), worker("c"), worker("r1", of: "a"), worker("r2", of: "a")])
     #expect(small.figures.map(\.who.id) == ["a", "r1", "r2", "b", "c"])
 }
+
+/// Uydurma bir GitHub deposu, onu geliştiren biri ve onu indirmiş biri.
+private final class FakeRemote {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("depo-" + UUID().uuidString)
+    var author: URL { root.appendingPathComponent("yazar") }
+    var clone: URL { root.appendingPathComponent("indiren") }
+
+    init() throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        git(root, "init", "--quiet", "--bare", "--initial-branch=main", "github")
+        git(root, "clone", "--quiet", "github", "yazar")
+        try FileManager.default.createDirectory(at: author.appendingPathComponent("Sources/OfficeCore"), withIntermediateDirectories: true)
+        try write("a", "Sources/OfficeCore/a.swift", in: author)
+        try publish("ilk hali", "build.sh")
+        git(root, "clone", "--quiet", "github", "indiren")
+    }
+
+    deinit { try? FileManager.default.removeItem(at: root) }
+
+    func write(_ text: String, _ name: String, in folder: URL) throws { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
+
+    func read(_ name: String) -> String? { try? String(contentsOf: clone.appendingPathComponent(name), encoding: .utf8) }
+
+    func publish(_ title: String, _ file: String) throws {
+        try write(title, file, in: author)
+        commit(author, title)
+        git(author, "push", "--quiet", "origin", "HEAD:main")
+    }
+
+    func commit(_ folder: URL, _ title: String) {
+        git(folder, "add", "-A")
+        git(folder, "-c", "user.name=Deneme", "-c", "user.email=deneme@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", title)
+    }
+
+    @discardableResult func git(_ folder: URL, _ arguments: String...) -> String {
+        let done = SourceFolder.run("/usr/bin/git", arguments, in: folder, patience: 30, withErrors: true)
+        #expect(done.ok, "git \(arguments): \(done.output)")
+        return done.output.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+@Test func updateBringsTheNewestVersionAndKeepsTheOldOneWhenItDoesNotBuild() throws {
+    let remote = try FakeRemote()
+    let source = try #require(SourceFolder.above(remote.clone.appendingPathComponent("dist/Deskville.app")))
+    #expect(source.url.lastPathComponent == "indiren")
+    #expect(SourceFolder.above(remote.root.appendingPathComponent("baska/Deskville.app")) == nil)
+    #expect(try source.news() == [])
+    #expect(try source.update { _ in Issue.record("yenisi yokken derlenmemeli"); return true } == false)
+
+    try remote.publish("kedi geldi", "kedi.txt")
+    try remote.publish("kedi uyudu", "kedi.txt")
+    #expect(try source.news() == ["kedi uyudu", "kedi geldi"])
+    #expect(remote.read("kedi.txt") == nil) // bakmak dosyalara dokunmaz
+
+    // Kullanıcının kendi dosyası ve ilgisiz değişikliği iki durumda da yerinde kalır.
+    try remote.write("not", "notlarim.txt", in: remote.clone)
+    try remote.write("benim", "build.sh", in: remote.clone)
+    let old = remote.git(remote.clone, "rev-parse", "HEAD")
+    #expect(throws: SourceFolder.Trouble.notBuilt) { try source.update { _ in remote.read("kedi.txt") != "kedi uyudu" } }
+    #expect(remote.git(remote.clone, "rev-parse", "HEAD") == old)
+    #expect(remote.read("kedi.txt") == nil)
+    #expect(try source.news().count == 2)
+    #expect(try source.update { _ in remote.read("kedi.txt") == "kedi uyudu" })
+    #expect(remote.read("notlarim.txt") == "not" && remote.read("build.sh") == "benim")
+    #expect(try source.news() == [])
+}
+
+@Test func updateNeverOverwritesYourOwnWork() throws {
+    let remote = try FakeRemote()
+    let source = try #require(SourceFolder(remote.clone))
+    let build: (URL) -> Bool = { _ in Issue.record("derlenmemeli"); return true }
+    try remote.publish("yeni betik", "build.sh")
+    try remote.write("benim", "build.sh", in: remote.clone)
+    #expect(throws: SourceFolder.Trouble.ownChanges) { try source.update(build: build) }
+    #expect(remote.read("build.sh") == "benim")
+
+    remote.commit(remote.clone, "benim işim")
+    #expect(throws: SourceFolder.Trouble.ownCommits) { try source.update(build: build) }
+    #expect(remote.read("build.sh") == "benim")
+
+    try FileManager.default.removeItem(at: remote.root.appendingPathComponent("github"))
+    #expect(throws: SourceFolder.Trouble.unreachable) { try source.news() }
+    remote.git(remote.clone, "switch", "--quiet", "--create", "deneme")
+    #expect(throws: SourceFolder.Trouble.unlinked) { try source.news() }
+}

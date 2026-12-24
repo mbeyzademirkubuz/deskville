@@ -23,6 +23,8 @@
   #sound canvas, #notify canvas, #today canvas { display: block; width: 18px; height: 18px; object-fit: contain; }
   #sound[aria-pressed=false] canvas, #notify[aria-pressed=false] canvas { opacity: .3; }
   #bar #today.fresh { background: #ffd257; }
+  #bar #update { background: #8dffb0; }
+  #bar #update:disabled { background: #fffdf6; cursor: default; }
   #edit[aria-pressed=true], #today[aria-pressed=true] { background: #8dffb0; }
   #coins::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: #ffd257; box-shadow: 0 0 0 2px #b8862c; }
   #bar button:focus-visible, .panel button:focus-visible { outline: 2px solid #ffb02e; outline-offset: 3px; }
@@ -83,7 +85,7 @@
 </head>
 <body>
 <canvas id="view" aria-label="Sanal ofis"></canvas>
-<div id="bar"><div id="counts" role="status"></div><div id="tools"><button id="coins" title="Çalışan her ajan dakikada 1 coin kazandırır"><span>0</span></button><button id="edit" aria-pressed="false">Düzenle</button><button id="today" title="Bugün ve rozetler" aria-label="Bugün ve rozetler" aria-pressed="false"></button><button id="notify"></button><button id="sound"></button></div></div>
+<div id="bar"><div id="counts" role="status"></div><div id="tools"><button id="update" hidden>Güncelle</button><button id="coins" title="Çalışan her ajan dakikada 1 coin kazandırır"><span>0</span></button><button id="edit" aria-pressed="false">Düzenle</button><button id="today" title="Bugün ve rozetler" aria-label="Bugün ve rozetler" aria-pressed="false"></button><button id="notify"></button><button id="sound"></button></div></div>
 <section id="shop" class="panel" aria-label="Ofisi düzenle" hidden>
   <div id="row"><div id="tabs"></div><div id="note" role="status"></div></div>
   <div id="shelf"></div>
