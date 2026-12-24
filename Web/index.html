@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'">
+<title>Deskville</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { font: 600 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #2b2236; background: #1d1f38; }
+  #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  #bar { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  #tools { display: flex; gap: 6px; }
+  #counts { display: flex; flex-wrap: wrap; gap: 6px; }
+  #bar button, #card, .panel { background: #fffdf6; box-shadow: 0 0 0 2px #2b2236; }
+  #counts button::before, #card .state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; background: var(--dot); }
+  #bar button { font: inherit; color: inherit; border: 0; padding: 4px 9px; cursor: pointer; pointer-events: auto; align-self: flex-start; white-space: nowrap; }
+  #bar button:hover { background: #f2e8d2; }
+  #bar #counts .waiting { background: #ffb02e; --dot: #2b2236 !important; }
+  #sound, #notify, #today { padding: 4px 8px !important; }
+  #sound canvas, #notify canvas, #today canvas { display: block; width: 18px; height: 18px; object-fit: contain; }
+  #sound[aria-pressed=false] canvas, #notify[aria-pressed=false] canvas { opacity: .3; }
+  #bar #today.fresh { background: #ffd257; }
+  #edit[aria-pressed=true], #today[aria-pressed=true] { background: #8dffb0; }
+  #coins::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: #ffd257; box-shadow: 0 0 0 2px #b8862c; }
+  #bar button:focus-visible, .panel button:focus-visible { outline: 2px solid #ffb02e; outline-offset: 3px; }
+  #card { position: fixed; max-width: 300px; padding: 10px 12px; pointer-events: none; font-weight: 500; overflow-wrap: anywhere; }
+  #card .title { font-weight: 700; font-size: 13px; }
+  #card .folder, #card .hint { color: #6d6480; font-size: 11px; }
+  #card .state, #card .step { margin-top: 6px; }
+  #card .detail { color: #51476a; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #card .hint { margin-top: 8px; }
+  #shop { position: fixed; left: 10px; right: 10px; bottom: 10px; padding: 8px 10px 10px; }
+  .panel button { font: inherit; color: inherit; border: 0; cursor: pointer; background: #efe6d6; padding: 4px 9px; white-space: nowrap; }
+  .panel button:hover { background: #e4d7bd; }
+  .panel button[aria-pressed=true] { background: #2b2236; color: #fffdf6; }
+  .panel button.danger { background: #c8452f; color: #fffdf6; }
+  .panel button.danger:hover { background: #a93722; }
+  #tabs, #picked .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #tabs { margin-bottom: 8px; }
+  #picked { position: fixed; padding: 8px 10px; display: grid; gap: 6px; max-width: 330px; }
+  #picked .line:empty { display: none; }
+  #picked .swatch { width: 18px; height: 18px; padding: 0; }
+  #picked .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fffdf6, 0 0 0 4px #2b2236; }
+  #note { margin-left: auto; color: #6d6480; text-align: right; }
+  #row { display: flex; align-items: flex-start; gap: 10px; }
+  #shelf { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 6px; }
+  #shop .tile { flex: 0 0 auto; width: 118px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; }
+  .tile canvas { width: 80px; height: 58px; }
+  .tile .status { font-weight: 500; font-size: 11px; opacity: .8; }
+  .tile.poor { opacity: .55; }
+  #menu { position: fixed; display: grid; gap: 5px; width: 210px; padding: 9px 10px; }
+  #menu p { margin: 0 0 3px; font-weight: 500; color: #51476a; }
+  #menu button { text-align: left; white-space: normal; }
+  .sheet { position: fixed; top: 48px; width: min(470px, calc(100vw - 20px)); max-height: calc(100vh - 62px); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .sheet .head, .sheet .bulk, .sheet .row { display: flex; align-items: center; gap: 8px; }
+  .sheet .bulk { flex-wrap: wrap; }
+  .sheet .head { justify-content: space-between; }
+  .sheet .bulk:empty { display: none; }
+  .sheet .rows { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px; }
+  .sheet .row { padding: 6px 0; border-top: 1px solid #e4d7bd; }
+  .sheet .row::before { content: ''; flex: 0 0 8px; height: 8px; background: var(--dot); }
+  .sheet .text { flex: 1; min-width: 0; }
+  .sheet .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .sub, .sheet .foot { font-weight: 500; font-size: 11px; color: #6d6480; }
+  #list { left: 10px; }
+  #records { right: 10px; }
+  #records .rows { display: grid; gap: 6px; align-content: start; }
+  #records .job { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; }
+  #records .bar { grid-column: 1 / -1; height: 5px; background: #6fb7ee; }
+  #records .part { margin-top: 8px; }
+  #records .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  #records .badge { display: flex; align-items: center; gap: 10px; }
+  #records .badge canvas { flex: 0 0 36px; }
+  #records .blank .title { color: #6d6480; }
+  #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: min(460px, calc(100vw - 20px)); padding: 8px 12px; pointer-events: none; }
+  #shop:not([hidden]) ~ #toast { bottom: 215px; }
+  @media (max-width: 860px) { #counts button span { display: none; } }
+  #empty { position: fixed; inset: auto 0 24px; text-align: center; color: #fffdf6; }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Sanal ofis"></canvas>
+<div id="bar"><div id="counts" role="status"></div><div id="tools"><button id="coins" title="Çalışan her ajan dakikada 1 coin kazandırır"><span>0</span></button><button id="edit" aria-pressed="false">Düzenle</button><button id="today" title="Bugün ve rozetler" aria-label="Bugün ve rozetler" aria-pressed="false"></button><button id="notify"></button><button id="sound"></button></div></div>
+<section id="shop" class="panel" aria-label="Ofisi düzenle" hidden>
+  <div id="row"><div id="tabs"></div><div id="note" role="status"></div></div>
+  <div id="shelf"></div>
+</section>
+<div id="picked" class="panel" role="group" hidden></div>
+<section id="list" class="panel sheet" aria-label="Açık oturumlar" hidden></section>
+<section id="records" class="panel sheet" aria-label="Bugün ve rozetler" hidden></section>
+<div id="menu" class="panel" hidden></div>
+<div id="toast" class="panel" role="status" hidden></div>
+<div id="card" hidden>
+  <div class="title"></div><div class="folder"></div><div class="state"></div><div class="step"></div><div class="detail"></div><div class="hint"></div>
+</div>
+<div id="empty" hidden>Ofis boş. Bir Claude oturumu başlatınca burada görünür.</div>
+<script src="sprites.js"></script>
+<script src="items.js"></script>
+<script src="sky.js"></script>
+<script src="design.js"></script>
+<script src="room.js"></script>
+<script src="keysounds.js"></script>
+<script src="keyboard.js"></script>
+<script src="audio.js"></script>
+<script src="labels.js"></script>
+<script src="shop.js"></script>
+<script src="people.js"></script>
+<script src="records.js"></script>
+<script src="stroll.js"></script>
+<script src="office.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>
