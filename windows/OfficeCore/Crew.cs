@@ -445,6 +445,8 @@ public sealed class Crew(Func<double, double, double>? random = null)
     }
 
     private string One(string[] texts) => texts[Fresh(texts)];
+    private string About(Actor waiting) => One([.. Chatter.Gossip.Select(t => Chatter.Fill(t, waiting.Who.Name))]);
+    private string[] Topic(string[][] topics) => topics[Fresh([.. topics.Select(t => t[0])])];
     private string Any(string[] texts) => texts[Pick(texts.Length)];
 
     /// <summary>Sırayı yönetir: önce olan biten, sonra seni bekleyenler, en son havadan sudan.</summary>
@@ -461,7 +463,7 @@ public sealed class Crew(Func<double, double, double>? random = null)
                 return;
             }
             talk = null;
-            quietUntil = now + (actors.Count > 1 ? random(6, 14) : random(25, 60)) * 1000;
+            quietUntil = now + (actors.Count > 1 ? random(25, 35) : random(40, 80)) * 1000;
         }
         while (cues.Count > 0)
         {
@@ -492,7 +494,7 @@ public sealed class Crew(Func<double, double, double>? random = null)
     {
         talk!.Until = now + line.Seconds * 1000;
         turn++;
-        if (said.Count > 300) said = said.Where(s => turn - s.Value < 150).ToDictionary();
+        if (said.Count > 1500) said = said.Where(s => turn - s.Value < 750).ToDictionary(); // isimli sözler birikmesin
         said[line.Text] = turn;
         switch (line.Act)
         {
@@ -578,36 +580,44 @@ public sealed class Crew(Func<double, double, double>? random = null)
         var waiting = actors.Find(w => w.Who.Calls);
         if (Mate(a) is not { } b)
         {
-            if (waiting != null) return [Say(a, Chatter.Fill("{name} hâlâ bekliyor.", waiting.Who.Name), waiting)];
+            if (waiting != null) return [Say(a, About(waiting), waiting)];
             return [roll < 0.5 ? Say(a, Any(Chatter.About(a.Who)), tellsWork: true) : Say(a, One(Chatter.Alone))];
         }
         if (!chosen && waiting == null && now >= moveAt)
-            return [Say(a, "Biraz yürüyelim mi?", b), Say(b, "Olur, bacaklarım uyuştu.", a, act: Act.Move)];
+        {
+            var words = Topic(Chatter.Walks);
+            return [Say(a, words[0], b), Say(b, words[1], a, act: Act.Move)];
+        }
         if (b.Habit == Pose.Sleep)
-            return [Say(a, "Uyuyor musun?", b), Say(b, "Gözümü dinlendiriyordum.", a, others: Pose.Laugh)];
+        {
+            var words = Topic(Chatter.Naps);
+            return [Say(a, words[0], b), Say(b, words[1], a, others: Pose.Laugh)];
+        }
         if (b.Who.Mood == Mood.Stuck)
             return [Say(a, "İyi misin?", b), Say(b, Chatter.About(b.Who)[0], a, Pose.Stuck), Say(a, One(Chatter.Comfort), b)];
         if (waiting != null && roll < 0.25)
-            return [Say(a, Chatter.Fill("{name} hâlâ bekliyor.", waiting.Who.Name), b), Say(b, One(Chatter.Shrugs), a)];
+            return [Say(a, About(waiting), b), Say(b, One(Chatter.Shrugs), a)];
         if (roll < 0.35 && now >= danceAt)
         {
-            danceAt = now + 240_000;
-            return [Say(a, "Bu şarkıya bayılırım!", b, Pose.Dance, Pose.Dance), Say(a, "♪ ♫ ♪", b, Pose.Dance, Pose.Dance, seconds: 6)];
+            danceAt = now + 600_000;
+            return [Say(a, One(Chatter.Dances), b, Pose.Dance, Pose.Dance), Say(a, "♪ ♫ ♪", b, Pose.Dance, Pose.Dance, seconds: 6)];
         }
         if (a.Who.Robot != null)
         {
-            if (b.Who.Robot != null) return [Say(a, "Bip?", b), Say(b, "Bop.", a), Say(a, "Bip bop!", b, Pose.Laugh, Pose.Laugh)];
+            if (b.Who.Robot != null) return Chat(Topic(Chatter.Bips), a, b);
             (a, b) = (b, a); // soruyu insan sorar
         }
-        askedWork = !askedWork && roll < 0.75;
+        askedWork = !askedWork && roll < 0.5;
         if (askedWork)
         {
             var asks = b.Who.Robot != null ? "Rapor ver." : One(Chatter.Questions);
             return [Say(a, asks, b), Say(b, Any(Chatter.About(b.Who)), a, tellsWork: true), Say(a, One(Chatter.Replies), b)];
         }
-        var texts = Chatter.Jokes[Fresh([.. Chatter.Jokes.Select(j => j[0])])];
-        return [.. texts.Select((text, n) => n == texts.Length - 1
-            ? Say(n % 2 == 0 ? a : b, text, n % 2 == 0 ? b : a, others: Pose.Laugh, seconds: 3.5)
-            : Say(n % 2 == 0 ? a : b, text, n % 2 == 0 ? b : a))];
+        return Chat(Topic(Chatter.Jokes), a, b);
     }
+
+    /// <summary>Satırları sırayla söylerler, sonuncusuna gülünür.</summary>
+    private static List<Line> Chat(string[] texts, Actor a, Actor b) => [.. texts.Select((text, n) => n == texts.Length - 1
+        ? Say(n % 2 == 0 ? a : b, text, n % 2 == 0 ? b : a, others: Pose.Laugh, seconds: 3.5)
+        : Say(n % 2 == 0 ? a : b, text, n % 2 == 0 ? b : a))];
 }

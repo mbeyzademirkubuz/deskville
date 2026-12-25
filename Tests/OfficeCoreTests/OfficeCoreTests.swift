@@ -509,7 +509,7 @@ private func said(_ film: [[Crew.Figure]]) -> [String] {
     let team = [worker("a", badge: "ABC-1"), worker("b", badge: "ABC-2"), worker("c", .background, badge: "ABC-3"), worker("d", .idle), worker("e", .idle)]
     stage.run(25, team)
     #expect(stage.figures.map(\.who.id) == ["a", "b", "c"], "boştakiler gelmez")
-    let film = stage.run(600, team)
+    let film = stage.run(1500, team)
     #expect(film.allSatisfy { $0.count == 3 && $0.allSatisfy { (0...stage.width).contains($0.x) } }, "kimse çıkıp gitmez")
     #expect(film.allSatisfy { $0.filter { $0.says != nil }.count <= 1 }, "balonlar üst üste binmesin diye tek kişi konuşur")
     #expect(Set(film.flatMap { $0.filter { $0.says != nil }.map(\.who.id) }).count == 3 && Set(said(film)).count > 40)
@@ -521,6 +521,29 @@ private func said(_ film: [[Crew.Figure]]) -> [String] {
         return (speaker, listener)
     }
     #expect(!pairs.isEmpty && pairs.allSatisfy { $1.facesRight == ($0.x > $1.x) })
+}
+
+/// Kimse beklemiyorken iki sohbet arası yarım dakikadır; bütün konular bitmeden hiçbiri yinelenmez.
+@Test func chatsAreHalfAMinuteApartAndDoNotRepeat() {
+    var stage = Stage(seed: 3)
+    let team = [worker("a", badge: "ABC-1"), worker("b", badge: "ABC-2")]
+    stage.run(60, team)
+    let film = stage.run(7200, team)
+    let quiet = film.map { $0.allSatisfy { $0.says == nil } }.split(separator: false).dropFirst().dropLast().map { Double($0.count) / 20 }
+    #expect(quiet.count > 150 && quiet.allSatisfy { (24...40).contains($0) }, "\(quiet.min() ?? 0)...\(quiet.max() ?? 0)")
+    let openers = Set(Chatter.jokes.map { $0[0] }), told = said(film).filter(openers.contains)
+    #expect(told.count > 80 && Set(told).count == told.count)
+    #expect(openers.count == Chatter.jokes.count, "ilk satırlar ayrı olmalı")
+    // Balon iki satırdır, satıra 24 harf sığar.
+    let texts = (Chatter.jokes + Chatter.naps + Chatter.walks + Chatter.bips).flatMap { $0 } + Chatter.questions + Chatter.replies + Chatter.praise
+        + Chatter.comfort + Chatter.shrugs + Chatter.screams + Chatter.alone + Chatter.dances + Chatter.calls
+    for text in texts {
+        let lines = text.split(separator: " ").reduce(into: [""]) { lines, word in
+            let longer = lines.last! + (lines.last!.isEmpty ? "" : " ") + word
+            if longer.count <= 24 { lines[lines.count - 1] = longer } else { lines.append(String(word)) }
+        }
+        #expect(lines.count <= 2 && lines.allSatisfy { $0.count <= 24 }, "\(text)")
+    }
 }
 
 /// Asıl söz: kimse ekranın ortasında yok olmaz, bir yerden bir yere sıçramaz.

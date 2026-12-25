@@ -378,6 +378,8 @@ public struct Crew {
     }
 
     private func one(of texts: [String]) -> String { texts[fresh(texts)] }
+    private func about(_ waiting: Int) -> String { one(of: Chatter.gossip.map { Chatter.fill($0, actors[waiting].who.name) }) }
+    private func topic(_ topics: [[String]]) -> [String] { topics[fresh(topics.map { $0[0] })] }
     private func any(of texts: [String]) -> String { texts[pick(texts.count)] }
 
     /// Sırayı yönetir: önce olan biten, sonra seni bekleyenler, en son havadan sudan.
@@ -388,7 +390,7 @@ public struct Crew {
             let urgent = current.small && (!cues.isEmpty || caller(now) != nil)
             if !urgent, let next = talk!.lines.first, index(next.who) != nil { return begin(next, now) }
             talk = nil
-            quietUntil = now + (actors.count > 1 ? random(6...14) : random(25...60)) * 1000
+            quietUntil = now + (actors.count > 1 ? random(25...35) : random(40...80)) * 1000
         }
         while !cues.isEmpty {
             if let lines = report(cues.removeFirst()) { return start(lines, small: false, now) }
@@ -407,7 +409,7 @@ public struct Crew {
     private mutating func begin(_ line: Line, _ now: Double) {
         talk!.until = now + line.seconds * 1000
         turn += 1
-        if said.count > 300 { said = said.filter { turn - $1 < 150 } }
+        if said.count > 1500 { said = said.filter { turn - $1 < 750 } } // isimli sözler birikmesin
         said[line.text] = turn
         switch line.act {
         case .none: break
@@ -481,36 +483,42 @@ public struct Crew {
         var a = free[pick(free.count)]
         let roll = random(0...1), waiting = actors.indices.first { actors[$0].who.calls }
         guard var b = mate(of: a) else {
-            if let waiting { return [say(a, Chatter.fill("{name} hâlâ bekliyor.", actors[waiting].who.name), to: waiting)] }
+            if let waiting { return [say(a, about(waiting), to: waiting)] }
             return [roll < 0.5 ? say(a, any(of: Chatter.about(actors[a].who)), tellsWork: true) : say(a, one(of: Chatter.alone))]
         }
         if !chosen, waiting == nil, now >= moveAt {
-            return [say(a, "Biraz yürüyelim mi?", to: b), say(b, "Olur, bacaklarım uyuştu.", to: a, act: .move)]
+            let words = topic(Chatter.walks)
+            return [say(a, words[0], to: b), say(b, words[1], to: a, act: .move)]
         }
         if actors[b].habit == .sleep {
-            return [say(a, "Uyuyor musun?", to: b), say(b, "Gözümü dinlendiriyordum.", to: a, others: .laugh)]
+            let words = topic(Chatter.naps)
+            return [say(a, words[0], to: b), say(b, words[1], to: a, others: .laugh)]
         }
         if actors[b].who.mood == .stuck {
             return [say(a, "İyi misin?", to: b), say(b, Chatter.about(actors[b].who)[0], to: a, .stuck), say(a, one(of: Chatter.comfort), to: b)]
         }
         if let waiting, roll < 0.25 {
-            return [say(a, Chatter.fill("{name} hâlâ bekliyor.", actors[waiting].who.name), to: b), say(b, one(of: Chatter.shrugs), to: a)]
+            return [say(a, about(waiting), to: b), say(b, one(of: Chatter.shrugs), to: a)]
         }
         if roll < 0.35, now >= danceAt {
-            danceAt = now + 240_000
-            return [say(a, "Bu şarkıya bayılırım!", to: b, .dance, others: .dance), say(a, "♪ ♫ ♪", to: b, .dance, others: .dance, seconds: 6)]
+            danceAt = now + 600_000
+            return [say(a, one(of: Chatter.dances), to: b, .dance, others: .dance), say(a, "♪ ♫ ♪", to: b, .dance, others: .dance, seconds: 6)]
         }
         if actors[a].who.robot != nil {
-            if actors[b].who.robot != nil { return [say(a, "Bip?", to: b), say(b, "Bop.", to: a), say(a, "Bip bop!", to: b, .laugh, others: .laugh)] }
+            if actors[b].who.robot != nil { return chat(topic(Chatter.bips), a, b) }
             swap(&a, &b) // soruyu insan sorar
         }
-        askedWork = !askedWork && roll < 0.75
+        askedWork = !askedWork && roll < 0.5
         if askedWork {
             let asks = actors[b].who.robot != nil ? "Rapor ver." : one(of: Chatter.questions)
             return [say(a, asks, to: b), say(b, any(of: Chatter.about(actors[b].who)), to: a, tellsWork: true), say(a, one(of: Chatter.replies), to: b)]
         }
-        let texts = Chatter.jokes[fresh(Chatter.jokes.map { $0[0] })]
-        return texts.enumerated().map { n, text in
+        return chat(topic(Chatter.jokes), a, b)
+    }
+
+    /// Satırları sırayla söylerler, sonuncusuna gülünür.
+    private func chat(_ texts: [String], _ a: Int, _ b: Int) -> [Line] {
+        texts.enumerated().map { n, text in
             say(n % 2 == 0 ? a : b, text, to: n % 2 == 0 ? b : a, others: n == texts.count - 1 ? .laugh : .listen, seconds: n == texts.count - 1 ? 3.5 : nil)
         }
     }

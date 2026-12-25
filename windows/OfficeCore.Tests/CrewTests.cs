@@ -47,7 +47,7 @@ public class CrewTests
         List<OfficeAgent> team = [Worker("a", badge: "ABC-1"), Worker("b", badge: "ABC-2"), Worker("c", AgentState.Background, badge: "ABC-3"), Worker("d", AgentState.Idle), Worker("e", AgentState.Idle)];
         Run(25, team);
         Assert.Equal(["a", "b", "c"], figures.Select(f => f.Who.Id)); // boştakiler gelmez
-        var film = Run(600, team);
+        var film = Run(1500, team);
         Assert.All(film, f => Assert.True(f.Count == 3 && f.All(p => p.X is >= 0 and <= Width))); // kimse çıkıp gitmez
         Assert.All(film, f => Assert.True(f.Count(p => p.Says != null) <= 1)); // balonlar üst üste binmesin diye tek kişi konuşur
         Assert.Equal(3, film.SelectMany(f => f).Where(p => p.Says != null).Select(p => p.Who.Id).Distinct().Count());
@@ -58,6 +58,28 @@ public class CrewTests
             .Select(f => (Speaker: f.First(p => p.Pose == Crew.Pose.Talk), Listener: f.First(p => p.Pose == Crew.Pose.Listen))).ToList();
         Assert.NotEmpty(pairs);
         Assert.All(pairs, p => Assert.Equal(p.Speaker.X > p.Listener.X, p.Listener.FacesRight));
+    }
+
+    /// <summary>Kimse beklemiyorken iki sohbet arası yarım dakikadır; bütün konular bitmeden hiçbiri yinelenmez.</summary>
+    [Fact]
+    public void ChatsAreHalfAMinuteApartAndDoNotRepeat()
+    {
+        List<OfficeAgent> team = [Worker("a", badge: "ABC-1"), Worker("b", badge: "ABC-2")];
+        Run(60, team);
+        var film = Run(7200, team);
+        var quiet = new List<double> { 0 };
+        foreach (var figures in film)
+        {
+            if (figures.All(f => f.Says == null)) quiet[^1] += 0.05;
+            else if (quiet[^1] > 0) quiet.Add(0);
+        }
+        Assert.True(quiet.Count > 150);
+        Assert.All(quiet[1..^1], q => Assert.InRange(q, 24, 40));
+        var openers = Chatter.Jokes.Select(j => j[0]).ToHashSet();
+        var told = Said(film).Where(openers.Contains).ToList();
+        Assert.True(told.Count > 80);
+        Assert.Equal(told.Count, told.Distinct().Count());
+        Assert.Equal(Chatter.Jokes.Length, openers.Count); // ilk satırlar ayrı olmalı
     }
 
     /// <summary>Asıl söz: kimse ekranın ortasında yok olmaz, bir yerden bir yere sıçramaz.</summary>
