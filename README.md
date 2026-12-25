@@ -6,7 +6,7 @@
 
 **Claude Code oturumların artık bir ofiste çalışıyor. Maaş istemiyorlar, kahveye bayılıyorlar.**
 
-<img src="Assets/readme/gece.png" width="900" alt="Gece ofisi: masalarında çalışan karakterler, yılbaşı ağacı, neon tabela, dinlenme köşesinde uyuyanlar">
+<img src="Assets/readme/gece.png" width="900" alt="Gece ofisi: masalarında çalışan karakterler, yılbaşı ağacı, neon tabela, işi olmayanlar masa tenisi ve dart oynuyor">
 
 </div>
 
@@ -27,8 +27,8 @@ Verimliliğini artırır mı? Belki. Ofisine kedi aldırır mı? Kesinlikle.
   </tr>
   <tr>
     <td align="center"><img src="Assets/readme/kahve.png" width="96" alt="Kahve içen karakter"><br><b>Molada</b><br>İşi yeni bitti, kahvesini hak etti.</td>
-    <td align="center"><img src="Assets/readme/oyun.png" width="96" alt="Oyun oynayan karakter"><br><b>Hâlâ molada</b><br>Aynı durum, ama oyun konsolunu buldu.</td>
-    <td align="center"><img src="Assets/readme/uyuyor.png" width="96" alt="Uyuyan karakter"><br><b>Uyuyan</b><br>15 dakikadan uzun süredir boşta. Koltuğu kaptı.</td>
+    <td align="center"><img src="Assets/readme/oyun.png" width="96" alt="Masa tenisi oynayan karakter"><br><b>Hâlâ molada</b><br>İşi yok, raketi var. Masa tenisi, dart, varsa atari. Üç dört dakikada bir sıra değişir.</td>
+    <td align="center"><img src="Assets/readme/kitap.png" width="96" alt="Koltukta kitap okuyan karakter"><br><b>Sıra bekleyen</b><br>O da boşta ama masa dolu. Koltukta kitap okur, el konsolu oynar.</td>
     <td align="center"><img src="Assets/readme/takildi.png" width="96" alt="Başından duman çıkan karakter"><br><b>Dumanı tüten</b><br>15 dakikadır hiç ilerlemedi. Takılmış olabilir, bir bak istersen.</td>
   </tr>
 </table>
@@ -55,7 +55,7 @@ Lafın yarısı şaka, yarısı gerçek: "Sen ne yapıyorsun?" diyene verilen ce
 
 ## Maaş yok, coin var
 
-Çalışan her ajan dakikada 1 coin kazandırır, robotlar dahil. Coin'lerle ofisi döşersin: masa tenisi, atari makinesi, piyano, akvaryum, neon tabela, yılbaşı ağacı ve 1.500 coin'e bir **ofis kedisi**.
+Çalışan her ajan dakikada 1 coin kazandırır, robotlar dahil. Coin'lerle ofisi döşersin: atari makinesi, piyano, akvaryum, neon tabela, yılbaşı ağacı ve 1.500 coin'e bir **ofis kedisi**.
 
 <div align="center">
 <img src="Assets/readme/duzenle.png" width="900" alt="Düzenleme ekranı: seçili eşyanın yanında çevirme, renk ve depo düğmeleri, altta eşya dükkânı">
@@ -63,7 +63,7 @@ Lafın yarısı şaka, yarısı gerçek: "Sen ne yapıyorsun?" diyene verilen ce
 
 "Düzenle"ye bas, eşyaları sürükle. `R` çevirir, `Delete` depoya kaldırır, `Esc` çıkar. Duvar, zemin, halı ve bölme de değişir.
 
-Başlangıç hediyesi 100 coin. Yeni aldığın eşyayı düzenleme bitmeden tam fiyatına geri verebilirsin. Gece üçte piyano almak herkesin başına gelir.
+Başlangıç hediyesi 100 coin, bir masa tenisi ve bir dart tahtası. Yeni aldığın eşyayı düzenleme bitmeden tam fiyatına geri verebilirsin. Gece üçte piyano almak herkesin başına gelir.
 
 ## Kupalar duvarda durur
 
@@ -161,6 +161,7 @@ Yapmaz. Deskville yalnızca bilgisayarındaki `~/.claude/sessions` ve `~/.claude
 | Yeni rozet | `Records.swift` ve `Records.cs` içindeki `Badge`, sonra `Web/records.js` içindeki `BADGE_ART` |
 | Ekrandaki ekibin huyu suyu | `Crew.swift` ve `Crew.cs`, resimleri `Web/crew.js` |
 | Ne konuştukları | `Chatter.swift` ve `Chatter.cs` |
+| Boştakilerin oyunları | `Web/games.js` |
 | Güncelleme | `SourceFolder` ve `Updater` (iki dilde de) |
 
 Ofisteki her piksel kodla çizilir. **Bir kural ya da rozet değişince iki dilde de değiştir**; Windows testleri terminal kurallarını ve metinleri Swift kaynağıyla karşılaştırır.
@@ -176,4 +177,4 @@ Ofisteki her piksel kodla çizilir. **Bir kural ya da rozet değişince iki dild
 
 Klavye sesleri [kbsim](https://github.com/tplai/kbsim) projesinden (MIT, lisansı `Web/keysounds.js` içinde).
 
-Deskville bağımsız bir hobi projesidir, resmî bir Anthropic ürünü değildir. Hazırlanırken hiçbir ajan fazla mesaiye bırakılmadı. Uyuyanlar kendi isteğiyle uyuyor.
+Deskville bağımsız bir hobi projesidir, resmî bir Anthropic ürünü değildir. Hazırlanırken hiçbir ajan fazla mesaiye bırakılmadı. Masa tenisi oynayanlar gerçekten molada.

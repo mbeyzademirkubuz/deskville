@@ -1,6 +1,6 @@
 // Kullanıcının ofisi: eşyaları, renkleri ve coin'i. Çizim yapmaz; yalnızca ne nerede duruyor, ona karar verir.
 const WELCOME_COINS = 100;
-const START = { v: 2, spent: 0, wall: 'krem', floor: 'mese', rug: 'deniz', divider: 'cicek', unlocked: [], items: [] };
+const START = { v: 3, spent: 0, wall: 'krem', floor: 'mese', rug: 'deniz', divider: 'cicek', unlocked: [], items: [] };
 
 /** Başlangıç eşyalarının yeri, taşınana kadar odanın boyuna göre kendiliğinden bulunur. */
 const STARTERS = {
@@ -13,6 +13,9 @@ const STARTERS = {
   poster1: { kind: 'catposter', at: (p) => ({ wall: 'R', pos: p.loungeX + 5.25 }) },
   shelf0: { kind: 'shelf', at: () => ({ wall: 'L', pos: 5 }) },
   clock0: { kind: 'clock', at: (p) => ({ wall: 'L', pos: p.D - 2.75 }) },
+  // Koltuklardan önce yerleşir; küçük odada son koltuk ona yer açar.
+  pong0: { kind: 'pong', at: (p) => ({ x: p.loungeX + 1, y: p.D - 2 }) },
+  dart0: { kind: 'dart', at: () => ({ wall: 'R', pos: 7.75 }) },
 };
 for (let k = 0; k < 4; k++) {
   const inside = (p, x) => (4 + 3 * k < p.D ? { x: p.loungeX + x, y: 3 + 3 * k } : null);
@@ -33,8 +36,12 @@ function readDesign(text) {
     const saved = JSON.parse(text);
     if (!Array.isArray(saved.items)) throw new Error('eşya listesi yok');
     const read = { ...START, unlocked: [], staff: {}, ...saved, v: START.v };
-    // Kupa rafı sonradan geldi; yeri doluysa depoda bekler.
-    if ((saved.v || 1) < 2) read.items = [...saved.items, { id: 'shelf0', kind: 'shelf' }];
+    // Sonradan gelen hediyeler. Kullanıcının koyduğu eşyaya dokunmazlar; yerleri doluysa depoda beklerler.
+    if ((saved.v || 1) < 2) read.items = [...read.items, { id: 'shelf0', kind: 'shelf' }];
+    if ((saved.v || 1) < 3) {
+      const gifts = ['pong', 'dart'].filter((kind) => !saved.items.some((item) => item.kind === kind)).map((kind) => ({ id: kind + '0', kind }));
+      read.items = [...read.items.filter((item) => item.at), ...gifts, ...read.items.filter((item) => !item.at)];
+    }
     for (const group in STYLES) if (!STYLES[group].options[read[group]]) read[group] = START[group];
     return read;
   } catch (error) {
@@ -113,6 +120,28 @@ function whyNot(plan, item, pos) {
   return plan.walkTo.every((key) => reached.has(key)) ? null : 'Yol kapanıyor, kimse masasına geçemez';
 }
 
+/** Dart için iki yer: tahtaya yakın atış çizgisi ve sırası gelmeyenin beklediği yer. Masasında oturanı kapatmayan yer önce gelir. */
+function throwSpots({ item, wall, pos }, plan, free) {
+  const left = wall === 'L', half = CATALOG[item.kind].wall / 32, middle = left ? pos - half : pos + half, LINE = 1.9;
+  const hides = ({ gx, gy }) => plan.desks.some(({ seat }) => {
+    const down = (gx + gy - seat.gx - seat.gy) * 8;
+    return down > 0 && down < 30 && Math.abs(gx - gy - seat.gx + seat.gy) * 16 < 18;
+  });
+  // Yakınlık ekranda göründüğü gibi ölçülür: tahta, atanın biraz yanında ve yukarısında kalır.
+  const near = (cell, wish) => Math.max(cell + 0.4, Math.min(cell + 0.6, wish)), spots = [];
+  for (let away = 1; away <= 4; away++) for (let side = -3; side <= 3; side++) {
+    const far = away + 0.9, along = near(Math.floor(middle) + side, middle);
+    const spot = { kind: 'dart', of: item.kind, game: item.id, outside: true, far, ...(left ? { gx: far, gy: along, facing: 'NW' } : { gx: along, gy: far, facing: 'NE' }) };
+    if (free(spot)) spots.push({ ...spot, cost: (far - LINE) * 1.5 + Math.abs(middle - along + far - 1.2) + (hides(spot) ? 3 : 0) });
+  }
+  spots.sort((a, b) => a.cost - b.cost);
+  // Bekleyen öne geçmez, atanın önünü de kapatmaz.
+  const steps = (a, b) => Math.abs(a.gx - b.gx) + Math.abs(a.gy - b.gy) + (hides(b) ? 3 : 0);
+  const waiter = (line) => spots.filter((spot) => spot.far >= line.far && Math.abs(spot.gx - spot.gy - line.gx + line.gy) * 16 > 13).sort((a, b) => steps(line, a) - steps(line, b))[0];
+  const line = spots.find(waiter) || spots[0];
+  return [line, line && waiter(line)].filter(Boolean).map((spot, i) => ({ ...spot, key: `${item.id}:${i}` }));
+}
+
 const TURNED = { SW: 'SE', SE: 'SW', NE: 'NW', NW: 'NE' };
 
 /** Eşyaları odaya yerleştirir. Sığmayan eşya kaybolmaz, yer açılınca kendi yerine döner. */
@@ -133,16 +162,21 @@ function furnish(plan, exceptId) {
 
   const reached = reachable(plan, plan.blocked);
   const taken = new Set();
+  const cellOf = (spot) => cellKey(Math.floor(spot.gx), Math.floor(spot.gy));
+  const free = (spot) => reached.has(cellOf(spot)) && !plan.reserved.has(cellOf(spot)) && !taken.has(cellOf(spot));
   const usable = (spot) => {
-    const x = Math.floor(spot.gx), y = Math.floor(spot.gy), key = cellKey(x, y);
+    const x = Math.floor(spot.gx), y = Math.floor(spot.gy);
     if (!spot.outside) return [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([a, b]) => reached.has(cellKey(a, b)));
-    if (!reached.has(key) || plan.reserved.has(key) || taken.has(key)) return false;
-    return taken.add(key);
+    return free(spot) && !!taken.add(cellOf(spot));
   };
   const spots = plan.placed.flatMap(({ item, kind, turn, x, y }) => (CATALOG[kind].spots || []).map((s, i) => ({
-    ...s, key: `${item.id}:${i}`, gx: x + (turn ? s.dy : s.dx), gy: y + (turn ? s.dx : s.dy), facing: turn ? TURNED[s.facing] : s.facing,
+    ...s, key: `${item.id}:${i}`, of: kind, ...(!['seat', 'coffee'].includes(s.kind) && { game: item.id }), gx: x + (turn ? s.dy : s.dx), gy: y + (turn ? s.dx : s.dy), facing: turn ? TURNED[s.facing] : s.facing,
   }))).filter(usable);
+  for (const hung of plan.hung) if (CATALOG[hung.item.kind].throws) spots.push(...throwSpots(hung, plan, free).filter(usable));
   plan.breaks = spots.filter((s) => s.kind !== 'seat');
+  plan.games = [...new Set(spots.filter((s) => s.game).map((s) => s.game))]
+    .map((id) => { const its = spots.filter((s) => s.game === id); return { id, kind: its[0].kind, needs: CATALOG[its[0].of].needs || 1, spots: its }; })
+    .filter((game) => game.spots.length >= game.needs);
   // Koltukların ikinci yeri en son dolar.
   plan.seats = spots.filter((s) => s.kind === 'seat').sort((a, b) => !!a.late - !!b.late);
   const open = (spot) => reached.has(cellKey(Math.floor(spot.gx), Math.floor(spot.gy)))

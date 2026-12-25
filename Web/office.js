@@ -60,17 +60,11 @@ function assignSpots() {
   }
   own.forEach((_, key) => taken.add(key));
   const spare = [...plan.bench, ...plan.desks.map((d) => d.helper), ...plan.standing];
-  const wishes = (agent) => {
-    if (agent.parentId) return spare;
-    if (agent.state !== 'idle') return [];
-    if (Date.now() - agent.since >= COFFEE_MINUTES * 60000) return plan.seats;
-    // Herkes molada başka bir şeye yönelsin: biri kahveye, biri atariye.
-    const from = hash(agent.id) % (plan.breaks.length || 1);
-    return [...plan.breaks.slice(from), ...plan.breaks.slice(0, from), ...plan.seats];
-  };
+  const wishes = (agent) => (agent.parentId ? spare : []);
 
   const goals = new Map();
   const take = (agent, spot) => { taken.add(spot.key); goals.set(agent.id, spot); };
+  games.assign(owners.filter((a) => a.state === 'idle'), taken, take);
   for (const agent of agents) {
     const helper = agent.parentId && plan.desks[deskOf.get(agent.parentId)]?.helper;
     if (helper && own.get(helper.key) === agent.id) { goals.set(agent.id, helper); continue; }
@@ -171,10 +165,8 @@ function poseOf(actor, tick) {
   if (agent.state === 'waiting') { facing = FACING.SW; return person2('wave', Math.floor(tick / 3) % 2); }
   if (agent.state === 'background') { facing = FACING.SW; return person2('watch', 0); }
   if (agent.state === 'idle') {
-    if (spot?.kind === 'coffee') return person2('coffee', (tick + phase) % 40 < 8 ? 1 : 0);
-    if (spot?.kind === 'play') return person2('play', Math.floor((tick + phase) / 3) % 2);
     if (spot?.kind === 'desk') facing = FACING.SW;
-    return person2('sleep', Math.floor((tick + phase) / 10) % 2);
+    return person2(...games.pose(actor, tick));
   }
   if (TYPING.has(agent.activity)) return person2('type', Math.floor((tick + phase) / 2) % 2);
   return person2('ponder', Math.floor((tick + phase) / 8) % 2);
@@ -201,7 +193,9 @@ function drawWorld(tick) {
   w.translate(origin.x, origin.y);
 
   const draws = [], glows = [], litScreens = [];
+  games.step(tick);
   drawFurniture(draws, glows, Math.floor(tick / 5));
+  if (!shop.on) games.draw(draws, tick);
   const byDesk = new Map([...deskOf].map(([id, n]) => [n, actors.get(id)]));
 
   plan.desks.forEach((spot, n) => {
@@ -240,7 +234,6 @@ function drawWorld(tick) {
       w.globalAlpha = 1;
       stamp(w, pose.art, p.x, p.y, pose.flip);
       if (agentStuck(actor)) drawSmoke(p, tick + hash(actor.id) % 24, actor.spot?.kind === 'helper' ? -1 : 1);
-      if (pose.pose === 'sleep') drawSleep(p, tick + hash(actor.id) % 30);
       if (pose.pose === 'coffee') { w.globalAlpha = 0.6; rect(w, '#fff', p.x + (pose.flip ? 8 : -9), p.y - 22 - (tick >> 2) % 4, 1, 2); w.globalAlpha = 1; }
     } });
   }
@@ -347,7 +340,7 @@ function drawFurniture(draws, glows, frame) {
   if (lifted && !lifted.pos.wall) shown.push({ item: lifted.item, kind: lifted.item.kind, color: lifted.item.color || CATALOG[lifted.item.kind].colors?.[0], turn: !!lifted.item.turn, ...lifted.pos });
   for (const place of shown) {
     const lit = CATALOG[place.kind].lit && litItem(place, frame);
-    itemDraws(place, frame).forEach((part) => draws.push({ depth: part.depth, lit, run: () => part.run(w) }));
+    itemDraws({ ...place, busy: games.active(place.item.id) }, frame).forEach((part) => draws.push({ depth: part.depth, lit, run: () => part.run(w) }));
     const { glow } = CATALOG[place.kind], p = iso(place.x, place.y);
     if (glow) glows.push([p.x + (place.turn ? -glow[0] : glow[0]), p.y + glow[1], ...glow.slice(2)]);
   }
@@ -372,17 +365,6 @@ function drawSmoke(p, t, side, c = w) {
     rect(c, '#c4bfd0', x + cut, y + 1, size >> 1, 1);
   }
   c.globalAlpha = 1;
-}
-
-function drawSleep(p, t) {
-  for (let i = 0; i < 2; i++) {
-    const rise = (t + i * 15) % 30;
-    w.globalAlpha = 1 - rise / 30;
-    const x = Math.round(p.x + 7 + rise / 5), y = Math.round(p.y - 26 - rise / 2), s = i ? 3 : 4;
-    rect(w, '#fff', x, y, s, 1); rect(w, '#fff', x, y + s - 1, s, 1);
-    for (let k = 1; k < s - 1; k++) rect(w, '#fff', x + s - 1 - k, y + k, 1, 1);
-  }
-  w.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------- kamera ve yazılar
@@ -450,7 +432,8 @@ function renderCard(x, y) {
   const line = (name, text) => { const node = card.querySelector('.' + name); node.textContent = text || ''; node.hidden = !text; };
   line('title', agent.title || agent.badge);
   line('folder', agent.parentId ? `alt ajan: ${agent.role} · ${agent.folder}` : agent.folder);
-  line('state', statusText(agent));
+  const pastime = agent.state === 'idle' && !agent.parentId ? games.doing(actors.get(hovered)) : '';
+  line('state', statusText(agent) + (pastime && ` · ${pastime}`));
   card.querySelector('.state').style.setProperty('--dot', STATE_COLORS[moodOf(agent)]);
   line('step', agent.step && `Adım: ${agent.step}`);
   line('detail', agent.detail);
@@ -622,7 +605,7 @@ function frame(now) {
   if (sound.on) sound.typing(typists());
 }
 
-// Veri değişmese de zaman geçer: kahvesi biten koltuğa geçsin.
+// Veri değişmese de zaman geçer: kahvesi biten oyuna girsin, maçı biten yerini versin.
 setInterval(() => { if (agents.length) update(agents); }, 20000);
 
 /** Uygulama açılınca kayıtlı düzeni ve kazanılmış coin'i verir. */

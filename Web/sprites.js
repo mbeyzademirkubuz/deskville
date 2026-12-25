@@ -222,16 +222,16 @@ function head(c, look, top, back, eyes, mouth) {
   }
 }
 
-// Yalnızca ekrandaki ekibin kullandığı duruşlar (crew.js): iki kare, sohbet ederken ağız da oynar.
+// Ekrandaki ekibin sohbet duruşları (crew.js); oyun oynayanlar da sevinir ve bekler (games.js). İki kare, konuşurken ağız da oynar.
 const CHAT = ['stand', 'listen', 'talk', 'laugh', 'cheer', 'dance', 'wait'];
 
-/** pose: walk | coffee | play | greet (ayakta el sallar) | CHAT'tekiler | type | ponder | wave | watch | sleep | laptop (yerde). Yüz sol-aşağı, sırt sağ-yukarı bakar. */
+/** pose: walk | coffee | play | pong | dart | greet (ayakta el sallar) | CHAT'tekiler | type | ponder | wave | watch | sleep | read | console | laptop (yerde). Yüz sol-aşağı, sırt sağ-yukarı bakar. */
 function person(look, pose, frame, back) {
   return sprite(`p:${look.key}:${pose}:${frame}:${back}`, 40, 52, 20, 46, (c) => {
     const { shirt, skin, outfit } = look;
     const dark = shade(shirt, 0.8);
     const shoe = '#3a2f38';
-    const seated = !['walk', 'coffee', 'play', 'greet', ...CHAT].includes(pose);
+    const seated = !['walk', 'coffee', 'play', 'pong', 'dart', 'greet', ...CHAT].includes(pose);
     const hip = seated ? -7 : -8;
     // Etekliler çıplak bacaklı, örtülüler uzun etekli.
     const skirt = outfit === 'dress' ? shirt : outfit === 'skirt' ? look.pants : null, modest = look.style === 'scarf';
@@ -265,12 +265,38 @@ function person(look, pose, frame, back) {
     }
     const nod = pose === 'sleep' || (pose === 'listen' && frame) ? 1 : 0;
     head(c, look, chest - 10 + nod, back,
-      ['sleep', 'laugh', 'dance'].includes(pose) || (pose === 'stand' && frame) ? 'closed' : pose === 'watch' || pose === 'laptop' ? 'down' : 'open',
+      ['sleep', 'laugh', 'dance'].includes(pose) || (pose === 'stand' && frame) ? 'closed' : ['watch', 'laptop', 'read', 'console'].includes(pose) ? 'down' : 'open',
       pose === 'laugh' || pose === 'cheer' ? 'wide' : pose === 'talk' && frame ? 'small' : null);
 
     if (pose === 'play') {
       const reach = (y, color, w) => { rect(c, color, back ? 4 : -3 - w, y, w, 2); rect(c, skin, back ? 4 + w : -5 - w, y - (color === shirt ? frame : -frame), 2, 2); };
       reach(chest + 2, shirt, 4); reach(chest + 5, dark, 3);
+    }
+    // Oyunda ve koltukta: `to` baktığı yana göre x verir.
+    const to = (x, wide) => (back ? x : 1 - x - wide);
+    if (pose === 'pong') {
+      // hazır, geri alış, vuruş
+      const [x, y] = [[7, 3], [5, 6], [9, -1]][frame];
+      rect(c, dark, to(-6, 2), chest + 2, 2, 4); rect(c, skin, to(-6, 2), chest + 6, 2, 2);
+      rect(c, shirt, to(4, x - 3), chest + 2, x - 3, 2); rect(c, skin, to(x, 2), chest + y, 2, 2);
+      rect(c, '#8a4f35', to(x + 1, 2), chest + y - 1, 2, 1); rect(c, '#d8412f', to(x + 1, 4), chest + y - 6, 4, 5); rect(c, '#f0705c', to(x + 2, 1), chest + y - 5, 1, 3);
+    }
+    if (pose === 'dart') {
+      rect(c, dark, to(-6, 2), chest + 2, 2, 4); rect(c, skin, to(-6, 2), chest + 6, 2, 2);
+      if (frame) { rect(c, shirt, to(4, 5), chest, 5, 2); rect(c, skin, to(9, 2), chest - 1, 2, 2); }
+      else { rect(c, shirt, to(4, 4), chest + 1, 4, 2); rect(c, shirt, to(6, 2), chest - 3, 2, 4); rect(c, skin, to(6, 2), chest - 5, 2, 2); rect(c, '#f4f4fa', to(8, 3), chest - 5, 3, 1); rect(c, '#5ac8ff', to(4, 2), chest - 6, 2, 3); }
+    }
+    if (pose === 'read') {
+      rect(c, shirt, -6, chest + 3, 2, 3); rect(c, dark, 3, chest + 3, 2, 3);
+      rect(c, look.mug, -9, chest + 3, 12, 6); rect(c, '#fffaf0', -8, chest + 2, 5, 6); rect(c, '#efe6d6', -2, chest + 2, 4, 6);
+      for (const y of [3, 5]) { rect(c, '#b9b0a0', -7, chest + y, 3, 1); rect(c, '#b9b0a0', -1, chest + y, 2, 1); }
+      if (frame) rect(c, '#fffdf6', -4, chest, 3, 7);
+      rect(c, skin, -10, chest + 6, 2, 2); rect(c, skin, 2, chest + 6, 2, 2);
+    }
+    if (pose === 'console') {
+      rect(c, shirt, -6, chest + 3, 2, 3); rect(c, dark, 3, chest + 3, 2, 3);
+      rect(c, '#3b3b4a', -8, chest + 4, 10, 4); rect(c, frame ? '#8ff3e0' : '#b7a4ff', -6, chest + 5, 6, 2); rect(c, frame ? '#ffd257' : '#fff', frame ? -3 : -5, chest + 5, 1, 1);
+      rect(c, skin, -9, chest + 5 + frame, 2, 2); rect(c, skin, 1, chest + 6 - frame, 2, 2);
     }
     if (pose === 'type') {
       rect(c, shirt, 4, chest + 2, 5, 2); rect(c, skin, 9, chest + 1 + frame, 2, 2);

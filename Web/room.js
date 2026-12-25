@@ -1,6 +1,6 @@
 // Odanın planı: masalar, yürünebilen kareler ve sabit arka plan. Eşyaları design.js yerleştirir.
 const WALL = 58;
-const COFFEE_MINUTES = 15;
+const COFFEE_MINUTES = 3; // işi yeni biten bu kadar kahve molası verir, sonra oyuna girer
 
 function planRoom(count) {
   const shapes = [[2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [6, 5], [6, 6], [7, 6], [8, 7], [9, 8]];

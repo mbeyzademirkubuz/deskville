@@ -126,16 +126,18 @@ const CATALOG = {
     spots: [front(0.5)],
   },
   pong: {
-    name: 'Masa tenisi', price: 900, size: [3, 2], tall: 22, turns: true, frames: 4,
-    draw(c, _, f) {
+    name: 'Masa tenisi', price: 900, size: [3, 2], tall: 22, turns: true, needs: 2, rests: true,
+    draw(c, _, busy) {
       [[0.2, 0.2], [2.7, 0.2], [0.2, 1.7], [2.7, 1.7]].forEach(([x, y]) => box(c, '#4b4a5e', x, y, 0, 0.1, 0.1, 10));
       box(c, '#2f8a6b', 0, 0.05, 10, 3, 1.85, 2);
       const line = (x, y, w, d) => poly(c, '#eafff2', [iso(x, y, 12), iso(x + w, y, 12), iso(x + w, y + d, 12), iso(x, y + d, 12)]);
       line(0, 0.05, 3, 0.08); line(0, 1.82, 3, 0.08); line(0, 0.95, 3, 0.05); line(0, 0.05, 0.07, 1.85); line(2.93, 0.05, 0.07, 1.85);
       box(c, '#f1ece2', 1.47, 0, 12, 0.06, 1.95, 4);
-      const ball = iso([0.5, 1.4, 2.4, 1.4][f], 1, 15 + (f % 2) * 4); rect(c, '#ffb545', ball.x, ball.y, 2, 2);
+      if (busy) return; // raketler oyuncuların elinde, topu games.js çizer
+      for (const [x, y] of [[0.5, 1.2], [2.3, 0.6]]) { const p = iso(x, y, 12); rect(c, '#d8412f', p.x - 2, p.y - 2, 5, 3); rect(c, '#d8412f', p.x - 1, p.y - 3, 3, 5); rect(c, '#8a4f35', p.x + 3, p.y, 3, 1); }
+      const ball = iso(0.9, 1.4, 12); rect(c, '#ffb545', ball.x, ball.y - 2, 2, 2);
     },
-    spots: [{ kind: 'play', dx: -0.5, dy: 1, facing: 'SE', outside: true }, { kind: 'play', dx: 3.5, dy: 1, facing: 'NW', outside: true }],
+    spots: [{ kind: 'pong', dx: -0.5, dy: 1, facing: 'SE', outside: true }, { kind: 'pong', dx: 3.5, dy: 1, facing: 'NW', outside: true }],
   },
   piano: {
     name: 'Piyano', price: 1000, size: [2, 1], tall: 30, turns: true, colors: ['#34313f', '#8a4f35', '#f1ece2'],
@@ -172,7 +174,7 @@ const CATALOG = {
   catposter: { name: 'Kedi posteri', price: 40, wall: 18, z: 46, flat: () => posterFlat(1) },
   clock: { name: 'Saat', price: 60, wall: 15, z: 52, flat: (hour) => clockFlat(hour) },
   dart: {
-    name: 'Dart tahtası', price: 120, wall: 19, z: 48,
+    name: 'Dart tahtası', price: 120, wall: 19, z: 42, throws: true,
     flat: () => flat(19, 19, (c) => {
       const ring = (color, r) => { for (let y = -r; y <= r; y++) { const half = Math.round(Math.sqrt(r * r - y * y)); rect(c, color, 9 - half, 9 + y, half * 2 + 1, 1); } };
       ring(INK, 9); ring('#f1ece2', 8); ring('#2f8a6b', 6); ring('#f1ece2', 5); ring('#c8452f', 3); ring('#ffd257', 1); rect(c, '#3f8fd2', 12, 5, 4, 1); rect(c, '#e4e4ee', 10, 6, 2, 1);
@@ -208,9 +210,9 @@ function itemSprite(kind, color, frame, turn, part) {
 }
 
 /** Çizilecek parçalar, derinlikleriyle. Uzun eşya, önünden ve arkasından geçilsin diye dilimlenir. */
-function itemDraws({ kind, color, turn, x, y }, frame) {
+function itemDraws({ kind, color, turn, x, y, busy }, frame) {
   const entry = CATALOG[kind], [w, d] = entry.size;
-  const f = entry.frames ? frame % entry.frames : 0;
+  const f = entry.rests ? +!!busy : entry.frames ? frame % entry.frames : 0;
   if (entry.parts) {
     return entry.parts.map((part, i) => ({ depth: x + y + part.depth, run(c) {
       const p = turn ? iso(x, y + part.dx) : iso(x + part.dx, y);

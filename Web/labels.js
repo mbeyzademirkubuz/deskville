@@ -89,9 +89,12 @@ function layoutLabels(c, people, screens, zoom, s, area) {
   const waiting = order.filter((p) => p.waiting), others = order.filter((p) => !p.waiting);
   waiting.forEach(placeName);
   waiting.forEach(placeBubble);
-  others.filter((p) => !p.robot && !p.walking).forEach(placeName);
+  // Çalışanın ne yaptığı, oyun oynayanın adından önce gelir.
+  const idle = (p) => p.state === 'idle';
+  others.filter((p) => !p.robot && !p.walking && !idle(p)).forEach(placeName);
   others.filter((p) => p.robot && !p.walking).forEach(placeName);
   others.forEach(placeBubble);
+  others.filter((p) => idle(p) && !p.walking).forEach(placeName);
   others.filter((p) => p.walking).forEach(placeName);
   return boxes;
 }
